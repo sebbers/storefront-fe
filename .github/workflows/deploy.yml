@@ -1,0 +1,69 @@
+name: Deploy
+
+# Deploys tillset-web to Fly.io after CI passes on main. workflow_run fires when the CI
+# workflow (ci.yml, `name: CI`) finishes; the job runs only if it succeeded, for a push to
+# main, and deploys exactly the commit CI tested (head_sha). Also runnable by hand
+# (workflow_dispatch), for example after changing API_URL in fly.toml's [build.args].
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-tillset-web
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://tillset.com
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: superfly/flyctl-actions/setup-flyctl@1.5
+
+      # Remote builder; API_URL is a build arg from fly.toml. --ha=false: one machine.
+      - name: fly deploy
+        run: >-
+          flyctl deploy --remote-only --ha=false
+          --image-label "git-${GITHUB_SHA_DEPLOYED::12}"
+          --wait-timeout 5m
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          GITHUB_SHA_DEPLOYED: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      # The same checks as the API's deploy (storefront-api scripts/healthcheck.py, standard
+      # library only): API /readyz, web home page, and the web -> API proxy over the private
+      # network, which is the part this deploy can break (API_URL is baked into the build).
+      - name: Fetch the smoke check
+        run: >-
+          curl -fsSL --retry 3
+          https://raw.githubusercontent.com/sebbers/storefront-api/main/scripts/healthcheck.py
+          -o "$RUNNER_TEMP/healthcheck.py"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Smoke check (api /readyz, web home, web -> api proxy)
+        run: |
+          if ! python "$RUNNER_TEMP/healthcheck.py" --api https://api.tillset.com --web https://tillset.com; then
+            echo "::error title=Smoke check failed::tillset-web deployed but the site is not healthy. Logs: flyctl logs -a tillset-web. Roll back: storefront-api docs/deploy.md (Rollback)."
+            flyctl releases -a tillset-web --image | head -5 || true
+            exit 1
+          fi
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
