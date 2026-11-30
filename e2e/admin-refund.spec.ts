@@ -9,7 +9,9 @@ import { expect, test } from "@playwright/test";
  *   uv run python -m scripts.load_test_data --scale 0.002     # paid orders (fake provider)
  *
  * Environment:
- *   BASE_URL          the web app (default: playwright.config's baseURL)
+ *   E2E_BASE_URL      an already-running web app; playwright.config then starts no web server
+ *   BASE_URL          the web app for this spec only (playwright.config still starts its own
+ *                     dev server unless E2E_BASE_URL is set, so prefer E2E_BASE_URL)
  *   ADMIN_EMAIL       default admin@example.com
  *   ADMIN_PASSWORD    default admin-password-123
  */
@@ -34,11 +36,23 @@ test.describe("admin refund", () => {
     await page.goto("/admin/orders");
     await expect(page.getByRole("heading", { level: 1, name: "Orders" })).toBeVisible();
     await page.getByLabel("Status").selectOption("paid");
+    // Checkout orders only: a granted product or a redeem code makes a paid $0 redemption
+    // order, which has nothing to refund.
+    await page.getByLabel("Kind").selectOption("checkout");
     const table = page.getByRole("table", { name: "Orders" });
-    const firstOrder = table.getByRole("row").nth(1).getByRole("link").first();
-    await expect(firstOrder, "no paid orders: load some test data first").toBeVisible();
-    // Wait for the filtered list (every row says Paid) before picking one.
-    await expect(table.getByRole("row").nth(1)).toContainText("Paid");
+    // Wait for the filtered list (the first data row is a paid checkout) before picking one.
+    await expect(table.getByRole("row").nth(1), "no paid checkout orders: load some test data first").toContainText("Paid");
+    await expect(table.getByRole("row").nth(1)).toContainText(/checkout/i);
+    // A 100%-off checkout totals $0.00 and has nothing to refund: take the first row that doesn't.
+    const refundable = table
+      .getByRole("row")
+      .filter({ has: page.getByRole("link") })
+      .filter({
+        hasNot: page.getByRole("cell", { name: "$0.00", exact: true }),
+      })
+      .first();
+    const firstOrder = refundable.getByRole("link").first();
+    await expect(firstOrder, "no paid checkout order with a non-zero total on the first page").toBeVisible();
     const orderNumber = (await firstOrder.textContent())?.trim() ?? "";
     await firstOrder.click();
 
