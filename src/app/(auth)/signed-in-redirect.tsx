@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
-import { postAuthDestination } from "@/lib/account/use-auth-redirect";
 import { getCurrentUser } from "@/lib/auth-server";
+import { postAuthDestination } from "@/lib/redirects";
 
 /**
  * Login and register are for signed-out visitors: a signed-in one goes straight on to ?next=

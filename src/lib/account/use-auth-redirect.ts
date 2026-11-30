@@ -4,13 +4,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { queryKeys } from "@/lib/query-keys";
-import { safeNext } from "@/lib/redirects";
+import { postAuthDestination } from "@/lib/redirects";
 
-/** Where to go after signing in: ?next= when it is a safe relative path, else the account. */
-export function postAuthDestination(next: string | null | undefined, fallback = "/account"): string {
-  if (!next) return fallback;
-  return safeNext(next);
-}
+export { postAuthDestination };
 
 /** The current ?next= (validated) and a link to another auth page that keeps it. */
 export function useNextParam() {

@@ -24,6 +24,12 @@ export function safeNext(next: string | null | undefined): string {
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
+/** Where to go after signing in: ?next= when it is a safe relative path, else the account. */
+export function postAuthDestination(next: string | null | undefined, fallback = "/account"): string {
+  if (!next) return fallback;
+  return safeNext(next);
+}
+
 /** "/login?next=<path>" (or plain "/login" for the home page or an unsafe path). */
 export function loginHref(next?: string | null): string {
   const safe = safeNext(next);
