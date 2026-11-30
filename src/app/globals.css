@@ -2,14 +2,66 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/*
+ * Tillset design tokens.
+ *
+ * Brand: deep navy #0F1B2D (primary) and teal #2DD4BF (accent), on a cool neutral gray scale.
+ * Components use the semantic tokens (bg-primary, text-muted-foreground, border, ...), never the
+ * raw scale, so light and dark mode come for free. Dark mode is the `.dark` class on <html>
+ * (set by next-themes); see docs/FRONTEND.md "Design system".
+ *
+ * Semantic tokens beyond shadcn's defaults:
+ *   brand / brand-foreground          the navy, in both modes (logo mark, hero bands)
+ *   highlight / highlight-foreground  the teal, with text that passes contrast on it
+ *   success / warning / info (+ -foreground)  status colors for badges and banners
+ */
+
 @custom-variant dark (&:is(.dark *));
+
+@theme {
+  /* Raw palette: available as bg-navy-900, text-teal-400, ... for the rare one-off. */
+  --color-navy-50: #eef2f8;
+  --color-navy-100: #d6deeb;
+  --color-navy-200: #a9b8d1;
+  --color-navy-300: #7890b3;
+  --color-navy-400: #4c6690;
+  --color-navy-500: #2f4a72;
+  --color-navy-600: #213757;
+  --color-navy-700: #182a44;
+  --color-navy-800: #132238;
+  --color-navy-900: #0f1b2d;
+  --color-navy-950: #09111d;
+
+  --color-teal-50: #ebfcf9;
+  --color-teal-100: #cbf7ef;
+  --color-teal-200: #99eee0;
+  --color-teal-300: #5fe1cd;
+  --color-teal-400: #2dd4bf;
+  --color-teal-500: #14b8a6;
+  --color-teal-600: #0d9488;
+  --color-teal-700: #0f766e;
+  --color-teal-800: #115e59;
+  --color-teal-900: #134e4a;
+
+  --color-gray-50: #f7f8fa;
+  --color-gray-100: #eef1f5;
+  --color-gray-200: #dde2ea;
+  --color-gray-300: #c3cad5;
+  --color-gray-400: #94a0b2;
+  --color-gray-500: #667489;
+  --color-gray-600: #4b586c;
+  --color-gray-700: #36414f;
+  --color-gray-800: #222b38;
+  --color-gray-900: #151c27;
+  --color-gray-950: #0b111a;
+}
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono, ui-monospace), ui-monospace, SFMono-Regular, monospace;
+  --font-heading: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -27,6 +79,17 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -49,82 +112,122 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+
+  --background: #ffffff;
+  --foreground: var(--color-navy-900);
+  --card: #ffffff;
+  --card-foreground: var(--color-navy-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--color-navy-900);
+  --primary: var(--color-navy-900);
+  --primary-foreground: #ffffff;
+  --secondary: var(--color-gray-100);
+  --secondary-foreground: var(--color-navy-900);
+  --muted: var(--color-gray-100);
+  --muted-foreground: var(--color-gray-500);
+  /* shadcn's "accent" is the hover/focus surface of menus and lists: a whisper of teal. */
+  --accent: var(--color-teal-50);
+  --accent-foreground: var(--color-navy-900);
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #15803d;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --info: #2563eb;
+  --info-foreground: #ffffff;
+  --brand: var(--color-navy-900);
+  --brand-foreground: #ffffff;
+  --highlight: var(--color-teal-400);
+  --highlight-foreground: var(--color-navy-900);
+  --border: var(--color-gray-200);
+  --input: var(--color-gray-300);
+  /* teal-600, not teal-400: the focus ring needs 3:1 against white. */
+  --ring: var(--color-teal-600);
+
+  --chart-1: var(--color-navy-900);
+  --chart-2: var(--color-teal-500);
+  --chart-3: var(--color-navy-400);
+  --chart-4: var(--color-teal-300);
+  --chart-5: var(--color-gray-400);
+
+  --sidebar: var(--color-gray-50);
+  --sidebar-foreground: var(--color-navy-900);
+  --sidebar-primary: var(--color-navy-900);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--color-gray-100);
+  --sidebar-accent-foreground: var(--color-navy-900);
+  --sidebar-border: var(--color-gray-200);
+  --sidebar-ring: var(--color-teal-600);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: var(--color-gray-950);
+  --foreground: var(--color-gray-100);
+  --card: #111a27;
+  --card-foreground: var(--color-gray-100);
+  --popover: #111a27;
+  --popover-foreground: var(--color-gray-100);
+  /* On a dark page the navy disappears, so teal takes over as the primary action color. */
+  --primary: var(--color-teal-400);
+  --primary-foreground: var(--color-navy-900);
+  --secondary: #1c2634;
+  --secondary-foreground: var(--color-gray-100);
+  --muted: #1c2634;
+  --muted-foreground: var(--color-gray-400);
+  --accent: #12302f;
+  --accent-foreground: var(--color-teal-50);
+  --destructive: #f87171;
+  --destructive-foreground: var(--color-navy-900);
+  --success: #4ade80;
+  --success-foreground: var(--color-navy-900);
+  --warning: #fbbf24;
+  --warning-foreground: var(--color-navy-900);
+  --info: #60a5fa;
+  --info-foreground: var(--color-navy-900);
+  --brand: var(--color-navy-800);
+  --brand-foreground: #ffffff;
+  --highlight: var(--color-teal-400);
+  --highlight-foreground: var(--color-navy-900);
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 16%);
+  --ring: var(--color-teal-400);
+
+  --chart-1: var(--color-teal-400);
+  --chart-2: var(--color-navy-300);
+  --chart-3: var(--color-teal-200);
+  --chart-4: var(--color-navy-200);
+  --chart-5: var(--color-gray-500);
+
+  --sidebar: #0e1621;
+  --sidebar-foreground: var(--color-gray-100);
+  --sidebar-primary: var(--color-teal-400);
+  --sidebar-primary-foreground: var(--color-navy-900);
+  --sidebar-accent: #1c2634;
+  --sidebar-accent-foreground: var(--color-gray-100);
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: var(--color-teal-400);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+  html {
+    @apply font-sans;
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
   body {
     @apply bg-background text-foreground;
   }
-  html {
-    @apply font-sans;
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight text-balance;
   }
 }
