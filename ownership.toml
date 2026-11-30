@@ -15,6 +15,13 @@ paths = ["src/app/(auth)/**", "src/app/account/**", "src/components/account/**",
 [agents.admin]
 paths = ["src/app/admin/**", "src/components/admin/**", "src/lib/admin/**", "e2e/admin*.spec.ts"]
 
+# Deployment (Fly.io): the Docker image, Fly config and deploy workflow, owned by the deploy track.
+# API_URL is read at runtime (src/proxy.ts, serverApi()), so the image needs it in its runtime env
+# (fly.toml [env] or a Fly secret). Passing it as a build arg too is harmless (it only feeds the
+# fallback rewrite in next.config.ts).
+[agents.deploy]
+paths = ["Dockerfile", ".dockerignore", "fly.toml", ".github/workflows/deploy.yml", "docs/deploy.md"]
+
 # Any track may change these (adding a dependency); expect merge conflicts in the lockfile.
 [shared]
 paths = ["package.json", "package-lock.json"]
