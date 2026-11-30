@@ -16,6 +16,13 @@ export type Session = Schema<"SessionOut">;
 export type AccountUsage = Schema<"AccountUsageOut">;
 
 /**
+ * Account data changes outside these pages (a checkout, a renewal, an admin refund), so it is
+ * always stale: a page shows what is cached at once and refetches on every visit, instead of
+ * keeping the app-wide 30 s staleTime and showing "no subscriptions" right after a purchase.
+ */
+const FRESH = { staleTime: 0 } as const;
+
+/**
  * GET /config/public: payment provider, Stripe key, whether GitHub sign-in is on. Public and
  * rarely changes, so it is cached for the session.
  */
@@ -29,6 +36,7 @@ export function usePublicConfig() {
 
 export function useOrders() {
   return useInfiniteQuery({
+    ...FRESH,
     queryKey: accountKeys.orders,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
@@ -39,6 +47,7 @@ export function useOrders() {
 
 export function useRecentOrders(limit = 5) {
   return useQuery({
+    ...FRESH,
     queryKey: [...accountKeys.recentOrders, limit],
     queryFn: async () => unwrap(await api.GET("/api/v1/account/orders", { params: { query: { limit } } })),
   });
@@ -46,6 +55,7 @@ export function useRecentOrders(limit = 5) {
 
 export function useOrder(number: string) {
   return useQuery({
+    ...FRESH,
     queryKey: accountKeys.order(number),
     queryFn: async () => unwrap(await api.GET("/api/v1/account/orders/{number}", { params: { path: { number } } })),
   });
@@ -53,6 +63,7 @@ export function useOrder(number: string) {
 
 export function useSubscriptions() {
   return useQuery({
+    ...FRESH,
     queryKey: accountKeys.subscriptions,
     // payment_action is in the API response but not yet in contract v0.2.0 (see pending-api.ts).
     queryFn: async (): Promise<AccountSubscription[]> => unwrap(await api.GET("/api/v1/account/subscriptions")),
@@ -61,6 +72,7 @@ export function useSubscriptions() {
 
 export function usePaymentMethods() {
   return useQuery({
+    ...FRESH,
     queryKey: accountKeys.paymentMethods,
     queryFn: async () => unwrap(await api.GET("/api/v1/account/payment-methods")),
   });
@@ -68,6 +80,7 @@ export function usePaymentMethods() {
 
 export function useUsage() {
   return useQuery({
+    ...FRESH,
     queryKey: accountKeys.usage,
     queryFn: async () => unwrap(await api.GET("/api/v1/account/usage")),
   });
@@ -75,6 +88,7 @@ export function useUsage() {
 
 export function useInvoices() {
   return useInfiniteQuery({
+    ...FRESH,
     queryKey: accountKeys.invoices,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
@@ -85,6 +99,7 @@ export function useInvoices() {
 
 export function useSessions() {
   return useQuery({
+    ...FRESH,
     queryKey: accountKeys.sessions,
     queryFn: async () => unwrap(await api.GET("/api/v1/account/sessions")),
   });
