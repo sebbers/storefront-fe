@@ -1,6 +1,6 @@
 "use client";
 
-import type { StripeElements } from "@stripe/stripe-js";
+import type { StripeElements, StripePaymentElement } from "@stripe/stripe-js";
 import { Loader2Icon, PlusIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -143,6 +143,7 @@ function StripeCardForm({ config, onDone }: { config: PublicConfig; onDone: () =
   const save = useSavePaymentMethod();
   const mountRef = useRef<HTMLDivElement>(null);
   const elementsRef = useRef<StripeElements | null>(null);
+  const paymentRef = useRef<StripePaymentElement | null>(null);
   const confirmedPmRef = useRef<string | null>(null);
   const [key] = useState(newIdempotencyKey);
   const [ready, setReady] = useState(false);
@@ -164,6 +165,7 @@ function StripeCardForm({ config, onDone }: { config: PublicConfig; onDone: () =
         payment.on("ready", () => setReady(true));
         if (mountRef.current) payment.mount(mountRef.current);
         elementsRef.current = elements;
+        paymentRef.current = payment;
         unmount = () => payment.destroy();
       } catch (e) {
         if (!canceled) setLoadError(errorMessage(e));
@@ -206,6 +208,9 @@ function StripeCardForm({ config, onDone }: { config: PublicConfig; onDone: () =
     try {
       if (!confirmedPmRef.current) {
         confirmedPmRef.current = await confirmCard(elements!);
+        // The card now exists in Stripe and only the save is retried: editing the fields would
+        // change nothing, so lock them.
+        paymentRef.current?.update({ readOnly: true });
         setConfirmed(true);
       }
       await save.mutateAsync(confirmedPmRef.current);
