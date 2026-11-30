@@ -1,0 +1,19 @@
+# What Fly's remote builder receives. node_modules and .next are rebuilt inside the image;
+# env files never go in (API_URL comes from fly.toml's [build.args]).
+.git
+.github
+node_modules
+.next
+out
+build
+coverage
+.env
+.env.*
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+.agent-worktrees
+.DS_Store
+npm-debug.log*
+fly.toml
+docs
