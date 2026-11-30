@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2Icon, ShoppingCartIcon } from "lucide-react";
+import { CircleXIcon, Loader2Icon, ShoppingCartIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -38,10 +38,12 @@ import {
 } from "@/lib/shop/checkout-attempt";
 import {
   normaliseAddress,
+  orderPhase,
   useAttemptForOrder,
   useCheckoutQuote,
   useCreateCheckout,
   useDebouncedValue,
+  useStoredOrderStatus,
 } from "@/lib/shop/checkout";
 import type { CartOut, CheckoutOut } from "@/lib/shop/types";
 import { useHydrated } from "@/lib/shop/use-hydrated";
@@ -82,39 +84,81 @@ function NewCheckout() {
     // The cart is converted once POST /checkout succeeds: after a reload (or a decline and a
     // visit elsewhere) the order this tab created is still waiting to be paid.
     const pendingOrder = pendingAttemptOrder();
-    if (pendingOrder) {
-      return (
-        <EmptyState
-          icon={<ShoppingCartIcon aria-hidden />}
-          title={`Order ${pendingOrder} is waiting for payment`}
-          description="Your cart was turned into this order when you continued to payment. You can finish paying for it, or start again by adding products to your cart."
-          action={
-            <div className="flex flex-wrap justify-center gap-2">
-              <Link href={`/checkout?retry=${encodeURIComponent(pendingOrder)}`} className={buttonVariants()}>
-                Resume payment for order {pendingOrder}
-              </Link>
-              <Link href="/" className={buttonVariants({ variant: "outline" })}>
-                Browse products
-              </Link>
-            </div>
-          }
-        />
-      );
-    }
+    if (pendingOrder) return <StoredOrderPrompt orderNumber={pendingOrder} />;
+    return <EmptyCart />;
+  }
+  return <CheckoutLayout cart={cart.data} checkout={null} onPlaced={(checkout, snapshot) => setPlaced({ checkout, cart: snapshot })} />;
+}
+
+function EmptyCart() {
+  return (
+    <EmptyState
+      icon={<ShoppingCartIcon aria-hidden />}
+      title="Your cart is empty"
+      description="Add something to your cart before checking out."
+      action={
+        <Link href="/" className={buttonVariants()}>
+          Browse products
+        </Link>
+      }
+    />
+  );
+}
+
+/**
+ * The cart is empty, but this tab created an order that it hasn't seen paid. Ask the API what
+ * became of it: still waiting for payment, or declined (the payment can be tried again). An order
+ * that is paid or canceled has nothing to resume: the attempt ends and the cart is just empty.
+ */
+function StoredOrderPrompt({ orderNumber }: { orderNumber: string }) {
+  const status = useStoredOrderStatus(orderNumber);
+  const phase = status.data ? orderPhase(status.data.status) : null;
+  const finished = phase === "paid" || status.data?.status === "canceled";
+  useEffect(() => {
+    if (finished) clearAttempt();
+  }, [finished]);
+
+  if (status.isPending) return <CheckoutSkeleton />;
+  if (finished) return <EmptyCart />;
+  const retryHref = `/checkout?retry=${encodeURIComponent(orderNumber)}`;
+  const browse = (
+    <Link href="/" className={buttonVariants({ variant: "outline" })}>
+      Browse products
+    </Link>
+  );
+  if (phase === "failed") {
     return (
       <EmptyState
-        icon={<ShoppingCartIcon aria-hidden />}
-        title="Your cart is empty"
-        description="Add something to your cart before checking out."
+        icon={<CircleXIcon aria-hidden />}
+        title={`The payment for order ${orderNumber} didn't go through`}
+        description="Nothing was charged. You can try the payment again with another card, or start again by adding products to your cart."
         action={
-          <Link href="/" className={buttonVariants()}>
-            Browse products
-          </Link>
+          <div className="flex flex-wrap justify-center gap-2">
+            <Link href={retryHref} className={buttonVariants()}>
+              Try the payment for order {orderNumber} again
+            </Link>
+            {browse}
+          </div>
         }
       />
     );
   }
-  return <CheckoutLayout cart={cart.data} checkout={null} onPlaced={(checkout, snapshot) => setPlaced({ checkout, cart: snapshot })} />;
+  // Pending, or the status didn't load (the retry page reports its own errors).
+  return (
+    <EmptyState
+      icon={<ShoppingCartIcon aria-hidden />}
+      title={status.isError ? `Order ${orderNumber} hasn't been paid` : `Order ${orderNumber} is waiting for payment`}
+      description="Your cart was turned into this order when you continued to payment. You can finish paying for it, or start again by adding products to your cart."
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link href={retryHref} className={buttonVariants()}>
+            Resume payment for order {orderNumber}
+          </Link>
+          {browse}
+        </div>
+      }
+    />
+  );
 }
 
 function CheckoutLayout({

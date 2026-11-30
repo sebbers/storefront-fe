@@ -95,6 +95,20 @@ export function useOrderStatus(number: string | null) {
   });
 }
 
+/**
+ * GET /checkout/orders/{number} once, without polling: what became of the order a stored
+ * checkout attempt created (to offer the right next step on an empty /checkout).
+ */
+export function useStoredOrderStatus(number: string | null) {
+  return useQuery({
+    queryKey: shopKeys.orderStatus(number ?? ""),
+    queryFn: async () =>
+      unwrap(await api.GET("/api/v1/checkout/orders/{number}", { params: { path: { number: number ?? "" } } })),
+    enabled: !!number,
+    staleTime: 0,
+  });
+}
+
 /** GET /account/orders/{number}: the receipt, with license keys and download links. */
 export function useOrderDetail(number: string | null, status: string) {
   return useQuery({
