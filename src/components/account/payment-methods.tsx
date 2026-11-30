@@ -12,20 +12,22 @@ import { ErrorState } from "@/components/ui/error-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePaymentMethods, useRemovePaymentMethod, useSetDefaultPaymentMethod, type PaymentMethod } from "@/lib/account/hooks";
+import type { User } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 
 import { AddCardButton } from "./add-card-dialog";
 import { ConfirmDialog } from "./confirm-dialog";
 import { cardLabel } from "./status-badges";
 
-export function PaymentMethodsPage() {
+/** `initialUser` is the server's copy (see AccountPage), so the user id is known on first render. */
+export function PaymentMethodsPage({ initialUser }: { initialUser: User }) {
   const methods = usePaymentMethods();
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Payment methods"
         description="Saved cards for subscriptions and usage invoices. The default card pays for new charges."
-        actions={<AddCardButton />}
+        actions={<AddCardButton userId={initialUser.id} />}
       />
       {methods.isPending ? (
         <div className="flex flex-col gap-3" aria-busy="true" aria-label="Loading cards">
@@ -39,7 +41,7 @@ export function PaymentMethodsPage() {
           icon={<CreditCardIcon aria-hidden />}
           title="No saved cards"
           description="Add a card to pay for subscriptions and usage without entering it each time."
-          action={<AddCardButton />}
+          action={<AddCardButton userId={initialUser.id} />}
         />
       ) : (
         <ul className="flex flex-col gap-3" aria-label="Saved cards">

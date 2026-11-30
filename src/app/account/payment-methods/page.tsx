@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Payment methods" };
 export default function Page() {
   return (
     <AccountPage>
-      <PaymentMethodsPage />
+      {(user) => <PaymentMethodsPage initialUser={user} />}
     </AccountPage>
   );
 }

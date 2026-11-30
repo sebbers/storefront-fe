@@ -183,11 +183,10 @@ describe("AddCardButton (demo mode)", () => {
   it("creates a SetupIntent, then saves the chosen test card", async () => {
     const fetch = stubFetch({
       "GET /api/v1/config/public": fakeConfig,
-      "GET /api/v1/auth/me": jsonResponse({ id: 42, email: "a@b.co", name: "", role: "customer", email_verified: true, has_password: true, created_at: "2026-01-01T00:00:00Z" }),
       "POST /api/v1/account/payment-methods/setup-intent": jsonResponse({ setup_intent_id: "seti_1", client_secret: "seti_1_secret" }, 201),
       "POST /api/v1/account/payment-methods": jsonResponse({ id: 1, brand: "visa", last4: "0002", exp_month: 12, exp_year: 2030, is_default: true, created_at: "2026-01-01T00:00:00Z" }, 201),
     });
-    renderWithQuery(<AddCardButton />);
+    renderWithQuery(<AddCardButton userId={42} />);
     await userEvent.click(await screen.findByRole("button", { name: "Add test card" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByLabelText(/Payments are declined/));
@@ -200,14 +199,42 @@ describe("AddCardButton (demo mode)", () => {
     expect(await posts[1]!.json()).toEqual({ provider_payment_method_id: "pm_card_declined" });
   });
 
-  it("shows why a card couldn't be saved", async () => {
+  it("saves the working Visa under a per-account id", async () => {
+    const fetch = stubFetch({
+      "GET /api/v1/config/public": fakeConfig,
+      "POST /api/v1/account/payment-methods/setup-intent": jsonResponse({ setup_intent_id: "seti_1", client_secret: "seti_1_secret" }, 201),
+      "POST /api/v1/account/payment-methods": jsonResponse({ id: 1, brand: "visa", last4: "4242", exp_month: 12, exp_year: 2030, is_default: true, created_at: "2026-01-01T00:00:00Z" }, 201),
+    });
+    renderWithQuery(<AddCardButton userId={42} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add test card" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add test card" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const save = requests(fetch).find((r) => r.method === "POST" && new URL(r.url).pathname === "/api/v1/account/payment-methods")!;
+    expect(await save.json()).toEqual({ provider_payment_method_id: "pm_card_visa_u42" });
+  });
+
+  it("explains payment_method_taken on a shared demo card", async () => {
     stubFetch({
       "GET /api/v1/config/public": fakeConfig,
-      "GET /api/v1/auth/me": jsonResponse(null, 401),
       "POST /api/v1/account/payment-methods/setup-intent": jsonResponse({ setup_intent_id: "seti_1", client_secret: "seti_1_secret" }, 201),
       "POST /api/v1/account/payment-methods": apiError(409, "payment_method_taken", "This payment method belongs to another account"),
     });
-    renderWithQuery(<AddCardButton />);
+    renderWithQuery(<AddCardButton userId={42} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add test card" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByLabelText(/Payments are declined/));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add test card" }));
+    expect(await within(dialog).findByText(/Another demo account already holds this test card/)).toBeInTheDocument();
+  });
+
+  it("shows why a card couldn't be saved", async () => {
+    stubFetch({
+      "GET /api/v1/config/public": fakeConfig,
+      "POST /api/v1/account/payment-methods/setup-intent": jsonResponse({ setup_intent_id: "seti_1", client_secret: "seti_1_secret" }, 201),
+      "POST /api/v1/account/payment-methods": apiError(409, "payment_method_taken", "This payment method belongs to another account"),
+    });
+    renderWithQuery(<AddCardButton userId={42} />);
     await userEvent.click(await screen.findByRole("button", { name: "Add test card" }));
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Add test card" }));
