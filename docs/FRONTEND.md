@@ -158,7 +158,10 @@ in, logs out, or creates a guest cart (the first add-to-cart) must run in the br
 - **Pages:** call `await requireUser()` (account) or `await requireAdmin()` (admin) from
   `src/lib/auth-server.ts` **at the top of every protected page**, and of any server data
   component that may render without its page re-running. Signed out or expired: redirect to
-  `/login?next=<path>`. Signed in but not an admin on `/admin`: the 404 page. It is React-cached,
+  `/login?next=<path>`. Signed in but not an admin on `/admin`: `forbidden()`, which renders
+  `src/app/admin/forbidden.tsx` with a `noindex` tag. With Cache Components the check runs after
+  the static shell has been sent, so the HTTP status stays `200` (Next's "Status codes" note in
+  `loading.md`); only a check before streaming (in `src/proxy.ts`) could send a `403`. It is React-cached,
   so a page, its layout and its components share one `/auth/me` call per request.
   The account and admin layouts also gate with `RequireUser`
   (`src/components/layout/require-user.tsx`), but that is not enough on its own: layouts don't

@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   // A self-contained server (.next/standalone) for the Fly Docker image.
   output: "standalone",
   cacheComponents: true,
+  experimental: {
+    // forbidden() (requireAdmin) and its forbidden.tsx page.
+    authInterrupts: true,
+  },
   partialPrefetching: true,
   turbopack: {
     rules: {
