@@ -38,6 +38,8 @@ const STATUS_VARIANTS: Record<string, Variant> = {
   open: "info",
   void: "secondary",
   uncollectible: "destructive",
+  // roles
+  admin: "info",
   // generic
   inactive: "secondary",
   redeemed: "secondary",
