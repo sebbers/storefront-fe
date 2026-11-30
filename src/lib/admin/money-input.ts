@@ -61,3 +61,15 @@ export function formatPercent(ratio: number | null | undefined, fractionDigits =
 export function formatCount(value: number): string {
   return value.toLocaleString("en-US");
 }
+
+/** A difference of two rates in percentage points: 0.0123 -> "+1.23 pp". */
+export function formatPoints(diff: number | null | undefined, fractionDigits = 2): string {
+  if (diff === null || diff === undefined || Number.isNaN(diff)) return "—";
+  return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits, signDisplay: "exceptZero" }).format(diff * 100)} pp`;
+}
+
+/** A p-value: "< 0.001" below a thousandth, else 3 decimals. */
+export function formatPValue(p: number | null | undefined): string {
+  if (p === null || p === undefined || Number.isNaN(p)) return "—";
+  return p < 0.001 ? "< 0.001" : p.toFixed(3);
+}
