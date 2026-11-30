@@ -13,8 +13,9 @@ committing.
   call the backend only through `api` (`src/lib/api.ts`) or `serverApi()` / `publicApi`
   (`src/lib/server-api.ts`). If an endpoint you need isn't in the contract, stop and say so: the
   API changes first.
-- The browser only talks to this app: `/api/*` is proxied to the API (`API_URL`), so cookies are
-  same-origin and there is no CORS. `src/proxy.ts` owns the `sf_vid` visitor cookie; never mint
+- The browser only talks to this app: `/api/*` is proxied to the API (`API_URL`, read at runtime
+  by `src/proxy.ts`), so cookies are same-origin and there is no CORS. Protected pages call
+  `requireUser()` / `requireAdmin()` themselves (layouts don't re-run on client navigation). `src/proxy.ts` owns the `sf_vid` visitor cookie; never mint
   visitor ids elsewhere.
 - Money arrives as integer cents with a currency. Format it only with `formatMoney` / `<Money>`
   (`src/lib/money.ts`); never do arithmetic on it with floats.

@@ -27,11 +27,13 @@ browser ──► Next app (this repo) ──► FastAPI (API_URL)
             │
             ├─ src/proxy.ts     runs first on every page and /api/* request
             ├─ pages/layouts    server components; call the API with serverApi()
-            └─ /api/*           rewritten to API_URL (next.config.ts)
+            └─ /api/*           rewritten to API_URL at runtime (src/proxy.ts)
 ```
 
 - **The browser only talks to this app.** `/api/*` is rewritten to `API_URL`, so the API's
-  httpOnly `sf_session` cookie is same-origin and there is no CORS.
+  httpOnly `sf_session` cookie is same-origin and there is no CORS. The proxy reads `API_URL`
+  when the server runs (a `next.config.ts` rewrite would freeze the value seen by `next build`),
+  so a Docker image only needs `API_URL` in its runtime environment.
 - **Every call is typed.** Types come from `@sebbers/storefront-contracts` (OpenAPI schema +
   generated types). Use `api` (browser) or `serverApi()` / `publicApi` (server). A hand-written
   `fetch` to an API endpoint is a bug. If an endpoint you need isn't in the contract, stop and say
@@ -137,11 +139,12 @@ const orders = useQuery({
 ```tsx
 import { Suspense } from "react";
 import { serverApi } from "@/lib/server-api";
-import { unwrap } from "@/lib/errors";
+import { unwrapOrLogin } from "@/lib/auth-server";
 
 async function RecentOrders() {
   const api = await serverApi();          // forwards cookies, UA, client IP, X-Requested-With
-  const page = unwrap(await api.GET("/api/v1/account/orders", { params: { query: { limit: 5 } } }));
+  // On a signed-in page, unwrapOrLogin (from @/lib/auth-server) turns a 401 into /login?next=.
+  const page = await unwrapOrLogin(await api.GET("/api/v1/account/orders", { params: { query: { limit: 5 } } }));
   return <OrdersList orders={page.items} />;
 }
 // in the page: <Suspense fallback={<Skeleton ... />}><RecentOrders /></Suspense>
@@ -152,10 +155,19 @@ in, logs out, or creates a guest cart (the first add-to-cart) must run in the br
 
 ## Auth
 
-- **Pages:** the account and admin layouts gate their pages with `RequireUser`
-  (`src/components/layout/require-user.tsx`), which calls `requireUser()` / `requireAdmin()`
-  from `src/lib/auth-server.ts`. Signed out or expired: redirect to `/login?next=<path>`. Signed in
-  but not an admin on `/admin`: the 404 page. You don't need to re-check in each page.
+- **Pages:** call `await requireUser()` (account) or `await requireAdmin()` (admin) from
+  `src/lib/auth-server.ts` **at the top of every protected page**, and of any server data
+  component that may render without its page re-running. Signed out or expired: redirect to
+  `/login?next=<path>`. Signed in but not an admin on `/admin`: the 404 page. It is React-cached,
+  so a page, its layout and its components share one `/auth/me` call per request.
+  The account and admin layouts also gate with `RequireUser`
+  (`src/components/layout/require-user.tsx`), but that is not enough on its own: layouts don't
+  re-render on client-side navigation (see the Next 16 authentication guide, "Layouts and auth
+  checks"), so a session that expires while the user clicks through the side nav would otherwise
+  land on the error page instead of `/login`.
+- **Server data on protected pages:** use `await unwrapOrLogin(await api.GET(...))` (from
+  `@/lib/auth-server`) instead of `unwrap`: a 401 redirects to `/login?next=<path>` instead of
+  throwing into `error.tsx`.
 - **Server code** that needs the user: `await getCurrentUser()` (null when signed out; one API call
   per request however many times it's called) or `requireUser()`.
 - **Client code:** `useMe()` from `@/lib/auth` gives `{ user, isSignedIn, isAdmin, isPending }`
@@ -209,8 +221,11 @@ const redeem = useMutation({ mutationFn: (body: { code: string }) => … });
 - When `onSubmit` throws an `ApiError`, `<Form>` calls `applyApiError`: an error whose `field`
   matches an input is shown under that input (and focuses it); anything else goes to
   `<FormRootError />`. Dotted fields (`address.postal_code`) map to nested inputs. Use
-  `apiErrors.fieldMap` when the API's field name differs from yours (`{ code: "discountCode" }`),
-  and `apiErrors.fields` to list your inputs so an unknown field is never dropped silently.
+  `apiErrors.fieldMap` when the API's field name differs from yours (`{ code: "discountCode" }`).
+  An error whose (mapped) `field` is not a rendered input always goes to `<FormRootError />`, so
+  it is never dropped silently: `<Form>` checks it against the fields mounted in the form, or
+  against `apiErrors.fields` when you pass one. **Always render `<FormRootError />`.** If you call
+  `applyApiError` yourself (outside `<Form>`), pass `fields` or `mountedFieldNames(form.control)`.
 - `TextField` covers inputs. For other controls use `FormField` with `render`, and spread
   `controlProps` (id, aria-invalid, aria-describedby) onto the control. Labels are always
   rendered (`hideLabel` keeps them for screen readers).
@@ -319,9 +334,9 @@ Seeded customers: `alice@example.com` / `bob@example.com`, password `demo-passwo
 
 Example: the account track adds `/account/orders`.
 
-1. **Route:** `src/app/account/orders/page.tsx`. The account layout already gates it and shows the
-   side nav. Set `export const metadata = { title: "Orders" }` (the root template adds
-   "· Tillset").
+1. **Route:** `src/app/account/orders/page.tsx`. The account layout shows the side nav; the page
+   starts with `await requireUser()` (admin pages: `await requireAdmin()`), see [Auth](#auth).
+   Set `export const metadata = { title: "Orders" }` (the root template adds "· Tillset").
 2. **Data:** a hook in `src/lib/account/orders.ts` (`useInfiniteQuery`, key
    `["account", "orders"]`, `unwrap(await api.GET(...))`). Types come from the contract:
    `Schema<"OrderSummaryOut">`; never hand-write response types.
