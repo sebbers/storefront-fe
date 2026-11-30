@@ -17,7 +17,6 @@ import {
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { AdminGate } from "@/components/admin/admin-gate";
 import { PageSkeleton, RequireUser } from "@/components/layout/require-user";
 import { SideNav, type NavItem } from "@/components/layout/side-nav";
 
@@ -41,15 +40,16 @@ const ADMIN_NAV: NavItem[] = [
 ];
 
 /**
- * Admin console: gated by the proxy (session cookie), RequireUser (a valid session), AdminGate
- * (the admin role; customers get a 403 page) and again by the API on every call. Each page
- * repeats the AdminGate check, since layouts don't re-render on client navigation. Wider than
- * the store pages: tables need the room.
+ * Admin console: gated by the proxy (session cookie), RequireUser (a valid session), and the
+ * admin role check every page makes with <AdminPage> (customers get a 403 page; it lives in the
+ * page, not here, because layouts don't re-render on client navigation and a layout that drops
+ * its children breaks Next's instant-navigation checks). The API enforces the role on every call
+ * as well. Wider than the store pages: tables need the room.
  */
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <div className="grid w-full flex-1 lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="border-b bg-sidebar px-4 py-3 text-sidebar-foreground lg:border-r lg:border-b-0 lg:py-6">
+    <div className="grid w-full flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="min-w-0 border-b bg-sidebar px-4 py-3 text-sidebar-foreground lg:border-r lg:border-b-0 lg:py-6">
         <p className="mb-2 hidden px-3 text-xs font-medium tracking-wide text-muted-foreground uppercase lg:block">Admin</p>
         <div className="lg:sticky lg:top-20">
           <SideNav label="Admin" items={ADMIN_NAV} />
@@ -57,9 +57,7 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
       </aside>
       <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
         <Suspense fallback={<PageSkeleton />}>
-          <RequireUser>
-            <AdminGate>{children}</AdminGate>
-          </RequireUser>
+          <RequireUser>{children}</RequireUser>
         </Suspense>
       </div>
     </div>
