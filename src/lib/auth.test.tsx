@@ -52,6 +52,16 @@ describe("safeNext / loginHref", () => {
     ["/\\evil.com", "/"],
     ["https://evil.com", "/"],
     ["javascript:alert(1)", "/"],
+    ["/\t/evil.com", "/"],
+    ["/\n/evil.com", "/"],
+    ["/\r/evil.com", "/"],
+    ["/ /evil.com", "/"],
+    ["/\u0000/evil.com", "/"],
+    ["/.//evil.com", "/"],
+    ["/a/..//evil.com", "/"],
+    ["/%2F%2Fevil.com", "/%2F%2Fevil.com"],
+    ["/account/orders?page=2#top", "/account/orders?page=2#top"],
+    ["", "/"],
     [null, "/"],
   ])("safeNext(%s) -> %s", (input, expected) => {
     expect(safeNext(input)).toBe(expected);
