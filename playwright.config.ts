@@ -8,7 +8,9 @@ import { defineConfig, devices } from "@playwright/test";
  * storefront-api running: point API_URL at it (see docs/FRONTEND.md "Testing").
  */
 const PORT = Number(process.env.E2E_PORT ?? 3100);
-const BASE_URL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
+// E2E_BASE_URL or BASE_URL: an already running app (no webServer is started).
+const EXTERNAL_BASE_URL = process.env.E2E_BASE_URL ?? process.env.BASE_URL;
+const BASE_URL = EXTERNAL_BASE_URL ?? `http://localhost:${PORT}`;
 const CI = !!process.env.CI;
 // Optional: run on an installed browser instead of Playwright's own build, e.g. PW_CHANNEL=chrome.
 const CHANNEL = process.env.PW_CHANNEL || undefined;
@@ -29,7 +31,7 @@ export default defineConfig({
     { name: "chromium", use: { ...devices["Desktop Chrome"], channel: CHANNEL } },
     { name: "mobile", use: { ...devices["Pixel 7"], channel: CHANNEL } },
   ],
-  webServer: process.env.E2E_BASE_URL
+  webServer: EXTERNAL_BASE_URL
     ? undefined
     : {
         command: CI ? `npm run build && npm run start -- --port ${PORT}` : `npm run dev -- --port ${PORT}`,
