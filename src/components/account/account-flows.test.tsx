@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountInvoice, AccountSubscription } from "@/lib/account/pending-api";
+import type { AccountInvoice, AccountSubscription } from "@/lib/account/types";
 import { apiError, jsonResponse, stubFetch } from "@/lib/account/test-fetch";
 import type { User } from "@/lib/auth";
 

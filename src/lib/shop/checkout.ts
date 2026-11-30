@@ -8,7 +8,6 @@ import { asApiError, unwrap } from "@/lib/errors";
 import { attemptForOrder } from "@/lib/shop/checkout-attempt";
 import { shopKeys } from "@/lib/shop/query-keys";
 import type { Address, OrderStatus } from "@/lib/shop/types";
-import { fetchPublicConfig } from "@/lib/shop/untyped-api";
 
 /** `value`, updated only after it has stopped changing for `delayMs`. */
 export function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -62,7 +61,7 @@ export function useCreateCheckout() {
 
 /** GET /config/public (which payment provider to load). Fetched once per visit. */
 export function usePublicConfig() {
-  return useQuery({ queryKey: shopKeys.publicConfig, queryFn: fetchPublicConfig, staleTime: Infinity, gcTime: Infinity });
+  return useQuery({ queryKey: shopKeys.publicConfig, queryFn: async () => unwrap(await api.GET("/api/v1/config/public")), staleTime: Infinity, gcTime: Infinity });
 }
 
 export const ORDER_POLL_INTERVAL_MS = 1500;

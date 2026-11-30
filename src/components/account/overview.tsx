@@ -13,7 +13,7 @@ import { Money } from "@/components/ui/money";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRecentOrders, useSubscriptions } from "@/lib/account/hooks";
-import type { AccountSubscription } from "@/lib/account/pending-api";
+import type { AccountSubscription } from "@/lib/account/types";
 import { describeSubscription, isLive, sortSubscriptions } from "@/lib/account/subscription-view";
 import { useMe, type User } from "@/lib/auth";
 

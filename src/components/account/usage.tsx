@@ -20,7 +20,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useInvoices, usePayInvoice, usePublicConfig, useUsage, type AccountUsage } from "@/lib/account/hooks";
 import { accountKeys } from "@/lib/account/keys";
-import type { AccountInvoice } from "@/lib/account/pending-api";
+import type { AccountInvoice } from "@/lib/account/types";
 import { authenticatePayment } from "@/lib/account/stripe";
 import { formatQuantity, mergeTierCharges, tierRangeLabel, tierRanges } from "@/lib/account/usage-view";
 import { flattenPages, newIdempotencyKey } from "@/lib/api";

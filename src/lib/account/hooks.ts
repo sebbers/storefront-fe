@@ -7,7 +7,7 @@ import { unwrap } from "@/lib/errors";
 import { queryKeys } from "@/lib/query-keys";
 
 import { accountKeys } from "./keys";
-import { pendingApi, type AccountSubscription, type PublicConfig } from "./pending-api";
+import type { AccountSubscription, PublicConfig } from "./types";
 
 export type OrderSummary = Schema<"OrderSummaryOut">;
 export type OrderDetail = Schema<"OrderDetailOut">;
@@ -29,7 +29,7 @@ const FRESH = { staleTime: 0 } as const;
 export function usePublicConfig() {
   return useQuery({
     queryKey: accountKeys.publicConfig,
-    queryFn: async (): Promise<PublicConfig> => unwrap(await pendingApi.GET("/api/v1/config/public")),
+    queryFn: async (): Promise<PublicConfig> => unwrap(await api.GET("/api/v1/config/public")),
     staleTime: Infinity,
   });
 }
@@ -65,7 +65,6 @@ export function useSubscriptions() {
   return useQuery({
     ...FRESH,
     queryKey: accountKeys.subscriptions,
-    // payment_action is in the API response but not yet in contract v0.2.0 (see pending-api.ts).
     queryFn: async (): Promise<AccountSubscription[]> => unwrap(await api.GET("/api/v1/account/subscriptions")),
   });
 }
@@ -92,7 +91,7 @@ export function useInvoices() {
     queryKey: accountKeys.invoices,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) =>
-      unwrap(await pendingApi.GET("/api/v1/account/invoices", { params: { query: { after: pageParam, limit: 20 } } })),
+      unwrap(await api.GET("/api/v1/account/invoices", { params: { query: { after: pageParam, limit: 20 } } })),
     getNextPageParam: nextCursor,
   });
 }
@@ -219,7 +218,7 @@ export function usePayInvoice() {
   return useMutation({
     mutationFn: async ({ invoiceId, idempotencyKey }: { invoiceId: number; idempotencyKey: string }) =>
       unwrap(
-        await pendingApi.POST("/api/v1/account/invoices/{invoice_id}/pay", {
+        await api.POST("/api/v1/account/invoices/{invoice_id}/pay", {
           params: { path: { invoice_id: invoiceId }, header: { "Idempotency-Key": idempotencyKey } },
         }),
       ),

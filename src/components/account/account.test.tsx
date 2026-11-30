@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AccountSubscription } from "@/lib/account/pending-api";
+import type { AccountSubscription } from "@/lib/account/types";
 import { apiError, jsonResponse, stubFetch } from "@/lib/account/test-fetch";
 
 import { renderWithQuery } from "../../../test/utils";

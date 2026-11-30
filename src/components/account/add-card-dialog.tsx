@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createSetupIntent, usePublicConfig, useSavePaymentMethod } from "@/lib/account/hooks";
-import type { PublicConfig } from "@/lib/account/pending-api";
+import type { PublicConfig } from "@/lib/account/types";
 import { getStripe, stripeError } from "@/lib/account/stripe";
 import { isSharedTestCard, SHARED_TEST_CARD_TAKEN, TEST_CARDS, testCardProviderId, type TestCardId } from "@/lib/account/test-cards";
 import { newIdempotencyKey } from "@/lib/api";

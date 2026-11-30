@@ -8,6 +8,9 @@ import { jsonResponse, renderWithQuery } from "../../../test/utils";
 
 import { FakePaymentPanel } from "./fake-payment-panel";
 
+/** The API client passes a Request; plain fetch calls pass a string. */
+const requestUrl = (input: unknown) => (input instanceof Request ? input.url : String(input));
+
 function checkout(overrides: Partial<CheckoutOut> = {}): CheckoutOut {
   return {
     order_number: "SF-10042",
@@ -38,7 +41,7 @@ describe("<FakePaymentPanel /> (demo mode)", () => {
     expect(screen.getByRole("heading", { name: "Test payment (demo mode)" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Decline" }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/api\/v1\/dev\/fake-payments\/SF-10042\/fail$/);
+    expect(requestUrl(fetchMock.mock.calls[0][0])).toMatch(/\/api\/v1\/dev\/fake-payments\/SF-10042\/fail$/);
   });
 
   it("has no Decline for a free trial (setup mode) and confirms with setup-succeed", async () => {
@@ -48,6 +51,6 @@ describe("<FakePaymentPanel /> (demo mode)", () => {
     expect(screen.queryByRole("button", { name: "Decline" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Pay successfully" }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/setup-succeed$/);
+    expect(requestUrl(fetchMock.mock.calls[0][0])).toMatch(/\/setup-succeed$/);
   });
 });

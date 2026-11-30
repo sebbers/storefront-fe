@@ -5,16 +5,31 @@ import { useMutation } from "@tanstack/react-query";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { errorMessage } from "@/lib/errors";
+import { api } from "@/lib/api";
+import { errorMessage, unwrap } from "@/lib/errors";
 import { formatMoney } from "@/lib/money";
 import type { CheckoutOut } from "@/lib/shop/types";
-import { simulateFakePayment, type FakePaymentAction } from "@/lib/shop/untyped-api";
 
 /**
  * Demo mode (payment_provider "fake"): no card form. "Pay successfully" and "Decline" call the
  * API's dev-only endpoints, which run the same webhook path a real Stripe payment would. A free
  * trial (mode "setup") only has "Pay successfully" (setup-succeed): there is no payment to decline.
  */
+type FakePaymentAction = "succeed" | "fail" | "setup-succeed";
+
+/** POST /api/v1/dev/fake-payments/{order_number}/{action}: demo mode only (fake provider, not prod). */
+async function simulateFakePayment(orderNumber: string, action: FakePaymentAction) {
+  const params = { params: { path: { order_number: orderNumber } } };
+  switch (action) {
+    case "succeed":
+      return unwrap(await api.POST("/api/v1/dev/fake-payments/{order_number}/succeed", params));
+    case "fail":
+      return unwrap(await api.POST("/api/v1/dev/fake-payments/{order_number}/fail", params));
+    case "setup-succeed":
+      return unwrap(await api.POST("/api/v1/dev/fake-payments/{order_number}/setup-succeed", params));
+  }
+}
+
 export function FakePaymentPanel({ checkout, onDone }: { checkout: CheckoutOut; onDone: () => void }) {
   const setup = checkout.mode === "setup";
   const simulate = useMutation({

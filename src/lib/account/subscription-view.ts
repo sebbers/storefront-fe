@@ -1,4 +1,4 @@
-import type { AccountSubscription } from "./pending-api";
+import type { AccountSubscription } from "./types";
 
 export type SubscriptionStatus = AccountSubscription["status"];
 export type StatusVariant = "success" | "warning" | "info" | "destructive" | "secondary" | "outline";

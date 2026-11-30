@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCancelSubscription, usePublicConfig, useResumeSubscription, useSubscriptions } from "@/lib/account/hooks";
 import { accountKeys } from "@/lib/account/keys";
-import type { AccountSubscription } from "@/lib/account/pending-api";
+import type { AccountSubscription } from "@/lib/account/types";
 import { authenticatePayment } from "@/lib/account/stripe";
 import { describeSubscription, periodAmountCents, sortSubscriptions } from "@/lib/account/subscription-view";
 import { errorMessage } from "@/lib/errors";

@@ -1,7 +1,7 @@
 import { Badge } from "@/components/ui/badge";
 import type { Schema } from "@/lib/api";
 import { subscriptionStatus, type StatusVariant } from "@/lib/account/subscription-view";
-import type { AccountInvoice, AccountSubscription } from "@/lib/account/pending-api";
+import type { AccountInvoice, AccountSubscription } from "@/lib/account/types";
 
 type OrderStatus = Schema<"OrderSummaryOut">["status"];
 

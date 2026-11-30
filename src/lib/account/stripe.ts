@@ -4,7 +4,7 @@ import { loadStripe, type Stripe } from "@stripe/stripe-js";
 
 import { ApiError } from "@/lib/errors";
 
-import type { PublicConfig } from "./pending-api";
+import type { PublicConfig } from "./types";
 
 const loaded = new Map<string, Promise<Stripe | null>>();
 

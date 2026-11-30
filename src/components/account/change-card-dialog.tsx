@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useChangeSubscriptionCard, usePaymentMethods } from "@/lib/account/hooks";
-import type { AccountSubscription } from "@/lib/account/pending-api";
+import type { AccountSubscription } from "@/lib/account/types";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 

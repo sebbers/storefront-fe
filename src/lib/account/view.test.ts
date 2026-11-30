@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { authErrorHint, githubStartHref, oauthErrorMessage } from "./auth-errors";
-import type { AccountSubscription } from "./pending-api";
+import type { AccountSubscription } from "./types";
 import { changePasswordSchema, loginSchema, redeemSchema, registerSchema } from "./schemas";
 import { describeSubscription, isLive, periodAmountCents, sortSubscriptions } from "./subscription-view";
 import { isSharedTestCard, testCardProviderId } from "./test-cards";
