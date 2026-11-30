@@ -73,9 +73,18 @@ describe("proxy: sf_vid", () => {
     expect(response.headers.get("set-cookie")).toMatch(/sf_vid=[A-Za-z0-9_-]{22}/);
   });
 
-  it("runs for /api requests too, so a first API call already carries the id", () => {
-    const response = proxy(request("/api/v1/experiments/pricing/assignment"));
-    expect(forwardedHeader(response, "cookie")).toMatch(/sf_vid=/);
+  it("mints for /api calls too, rewriting to the API itself so the browser keeps the id", () => {
+    const response = proxy(request("/api/v1/experiments/pricing/assignment?x=1"));
+    const id = /sf_vid=([A-Za-z0-9_-]+)/.exec(response.headers.get("set-cookie") ?? "")?.[1];
+    expect(id).toBeTruthy();
+    expect(forwardedHeader(response, "cookie")).toContain(`sf_vid=${id}`);
+    expect(response.headers.get("x-middleware-rewrite")).toBe("http://localhost:8000/api/v1/experiments/pricing/assignment?x=1");
+  });
+
+  it("leaves /api calls with a visitor id to next.config's rewrite", () => {
+    const response = proxy(request("/api/v1/cart", { sf_vid: newVisitorId() }));
+    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
   it("marks the cookie Secure behind an https edge", () => {

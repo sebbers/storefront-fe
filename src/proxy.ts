@@ -64,9 +64,24 @@ export function proxy(request: NextRequest): NextResponse {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(PATHNAME_HEADER, `${pathname}${search}`);
 
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  // Normally the request continues to the page, or to next.config's /api rewrite. But Next drops
+  // a proxy's Set-Cookie on that external rewrite, so when an /api call arrives without a visitor
+  // id (cookies cleared mid-visit) the proxy rewrites to the API itself, which keeps the cookie.
+  const response =
+    minted && isApiPath(pathname)
+      ? NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()), { request: { headers: requestHeaders } })
+      : NextResponse.next({ request: { headers: requestHeaders } });
   if (minted) setVisitorCookie(response, request, visitorId);
   return response;
+}
+
+function isApiPath(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+/** Same variable and default as the rewrite in next.config.ts. */
+function apiOrigin(): string {
+  return process.env.API_URL ?? "http://localhost:8000";
 }
 
 export const config = {

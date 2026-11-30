@@ -1,6 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
+import { connection } from "next/server";
 import createClient from "openapi-fetch";
 
 import type { paths } from "@sebbers/storefront-contracts";
@@ -33,6 +34,9 @@ export function apiUrl(): string {
  */
 export async function serverApi() {
   const incoming = await headers();
+  // Everything below is request-time work. Without this, Next's runtime prefetch pass runs the
+  // fetch and trips on Date.now() inside Node's fetch ("blocking-prerender-current-time").
+  await connection();
   const forwarded: Record<string, string> = { ...CSRF_HEADERS };
 
   const cookie = incoming.get("cookie");

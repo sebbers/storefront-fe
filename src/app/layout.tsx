@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* Applies the saved light/dark choice before first paint (no flash). */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <Providers>
           <SiteHeader />
           <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">

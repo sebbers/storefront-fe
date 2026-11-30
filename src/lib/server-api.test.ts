@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const incoming = new Headers();
 vi.mock("next/headers", () => ({ headers: async () => incoming }));
+vi.mock("next/server", () => ({ connection: async () => undefined }));
 
 const { apiUrl, clientIp, serverApi } = await import("./server-api");
 
