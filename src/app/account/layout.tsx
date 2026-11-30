@@ -28,8 +28,9 @@ const ACCOUNT_NAV: NavItem[] = [
  */
 export default function AccountLayout({ children }: LayoutProps<"/account">) {
   return (
-    <div className="mx-auto grid w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10 lg:py-10">
-      <aside className="lg:sticky lg:top-20 lg:self-start">
+    <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10 lg:py-10">
+      {/* min-w-0: on phones the nav scrolls sideways inside its row instead of widening the page. */}
+      <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
         <SideNav label="Account" items={ACCOUNT_NAV} />
       </aside>
       <div className="min-w-0">
