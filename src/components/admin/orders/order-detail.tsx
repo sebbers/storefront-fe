@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useState } from "react";
 
 import { BackLink } from "@/components/admin/back-link";
 import { DetailList } from "@/components/admin/detail-list";
@@ -34,6 +35,9 @@ export function OrderDetail({ orderId }: { orderId: number }) {
     queryKey: adminKeys.orders.refunds(orderId),
     queryFn: async () => unwrap(await api.GET("/api/v1/admin/orders/{order_id}/refunds", { params: { path: { order_id: orderId } } })),
   });
+  // A refetch while the dialog is open can make the order non-refundable (a full refund that is
+  // pending or done). Keep the dialog mounted until the admin closes it.
+  const [refundOpen, setRefundOpen] = useState(false);
 
   if (order.isPending) return <DetailPageSkeleton />;
   if (order.isError) {
@@ -67,8 +71,8 @@ export function OrderDetail({ orderId }: { orderId: number }) {
           </>
         }
         actions={
-          refunds.data && canRefund ? (
-            <RefundDialog orderId={o.id} orderNumber={o.number} summary={refunds.data} />
+          refunds.data && (canRefund || refundOpen) ? (
+            <RefundDialog orderId={o.id} orderNumber={o.number} summary={refunds.data} onOpenChange={setRefundOpen} />
           ) : null
         }
       />
