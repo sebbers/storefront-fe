@@ -51,7 +51,9 @@ const ADMIN_NAV: NavItem[] = [
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
     <div className="grid w-full flex-1 grid-cols-[minmax(0,1fr)] lg:has-[>aside]:grid-cols-[15rem_minmax(0,1fr)]">
-      <Suspense fallback={<NavShell />}>
+      {/* No fallback: until the role is known nothing admin-specific renders, so a customer never
+          sees an (empty) admin sidebar. */}
+      <Suspense fallback={null}>
         <AdminNav />
       </Suspense>
       <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
