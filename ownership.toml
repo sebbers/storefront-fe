@@ -1,0 +1,20 @@
+# Which paths each parallel frontend track may change. Checked with `agentflow ownership --base main`.
+# The foundation (everything not listed) is shared and read-only for tracks: if you need a change
+# there (a kit component, a lib helper, the proxy, a layout's chrome), say so instead of editing it.
+# The route-group layouts (src/app/(shop)/layout.tsx etc.) sit inside each track's paths: tracks may
+# adjust their own layout, but keep its session gate (RequireUser) and Suspense boundary.
+
+[agents.storefront]
+paths = ["src/app/(shop)/**", "src/components/shop/**", "src/app/sitemap.ts", "src/app/robots.ts",
+         "src/lib/shop/**", "e2e/shop*.spec.ts"]
+
+[agents.account]
+paths = ["src/app/(auth)/**", "src/app/account/**", "src/components/account/**", "src/lib/account/**",
+         "e2e/account*.spec.ts"]
+
+[agents.admin]
+paths = ["src/app/admin/**", "src/components/admin/**", "src/lib/admin/**", "e2e/admin*.spec.ts"]
+
+# Any track may change these (adding a dependency); expect merge conflicts in the lockfile.
+[shared]
+paths = ["package.json", "package-lock.json"]
