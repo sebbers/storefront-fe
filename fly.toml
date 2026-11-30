@@ -13,8 +13,11 @@ kill_timeout = "15s"
   dockerfile = "Dockerfile"
 
   [build.args]
-    # Where /api/* goes. Baked in at build time (next.config.ts is evaluated by `next build`),
-    # so this is a build arg, not [env]. Private network, plain HTTP (6PN is WireGuard-
+    # Where the web server reaches the API, used twice: the /api/* rewrite (baked in by
+    # `next build`, which evaluates next.config.ts) and server-side calls from Server
+    # Components and Server Functions (process.env.API_URL at run time). It is a build arg so
+    # the rewrite gets it; the Dockerfile copies it into the runtime image's ENV, so one value
+    # serves both. Don't also set it under [env]: two copies could drift. Private network, plain HTTP (6PN is WireGuard-
     # encrypted). The `app.process.` prefix resolves to the API's `app` process group only:
     # bare tillset-api.internal would also return the worker machine, which has nothing on
     # :8080. Direct 6PN instead of Flycast because the request then reaches the API without
@@ -25,6 +28,7 @@ kill_timeout = "15s"
     # NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = "pk_test_..."   # when checkout needs Stripe.js
 
 [env]
+  # API_URL: set in the image from [build.args] above (Dockerfile), not here.
   NODE_ENV = "production"
   PORT = "3000"
   # Next's standalone server binds HOSTNAME. The machine's own hostname would bind a single

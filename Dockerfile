@@ -25,9 +25,13 @@ RUN --mount=type=cache,target=/root/.npm \
 FROM deps AS build
 COPY . .
 
-# Next reads next.config.ts at BUILD time and bakes the result into the server: the /api/*
-# rewrite's destination comes from API_URL here, not from the runtime environment. fly.toml
-# passes it as a build arg ([build.args]); changing it means rebuilding.
+# API_URL is needed twice, and fly.toml passes it once, as a build arg ([build.args]):
+# - at BUILD time: Next evaluates next.config.ts during `next build` and bakes the /api/*
+#   rewrite's destination into the output (setting it later changes nothing for the rewrite);
+# - at RUN time: Server Components and Server Functions call the API directly through
+#   process.env.API_URL (src/lib/server-api.ts), falling back to localhost:8000 without it.
+# So the runtime stage below re-declares the arg and sets it in the image's ENV too, and the
+# two can never disagree. Changing it means rebuilding.
 ARG API_URL
 # Browser-visible settings are inlined into the client bundle at build time too. None are used
 # yet; when the checkout page needs Stripe.js, pass the publishable key (pk_test_..., not a
@@ -46,7 +50,10 @@ RUN test -f .next/standalone/server.js || { \
 
 # ---------------------------------------------------------------- runtime
 FROM ${NODE_IMAGE} AS runtime
-ENV NODE_ENV=production \
+# The same build arg as above, for the server's runtime environment (see the build stage).
+ARG API_URL
+ENV API_URL=${API_URL} \
+    NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0
