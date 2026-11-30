@@ -22,7 +22,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { applyApiError, type ApplyApiErrorOptions } from "@/lib/errors";
+import { applyApiError, mountedFieldNames, type ApplyApiErrorOptions } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
 /**
@@ -58,7 +58,7 @@ type FormProps<TInput extends FieldValues, TOutput> = Omit<React.ComponentProps<
   form: UseFormReturn<TInput, unknown, TOutput>;
   /** Throw to report failure; ApiErrors are mapped onto fields. */
   onSubmit: (values: TOutput) => unknown;
-  /** Which API `field` values map to which inputs (see applyApiError). */
+  /** Which API `field` values map to which inputs (see applyApiError). `fields` defaults to the rendered fields. */
   apiErrors?: ApplyApiErrorOptions<TInput>;
 };
 
@@ -74,7 +74,12 @@ export function Form<TInput extends FieldValues, TOutput>({
     try {
       await onSubmit(values);
     } catch (error) {
-      applyApiError(error, form.setError, apiErrors);
+      // Without an explicit list, only fields actually rendered count; an error naming anything
+      // else (a 422 path like "items.0.price_id") goes to <FormRootError /> instead of vanishing.
+      applyApiError(error, form.setError, {
+        ...apiErrors,
+        fields: apiErrors?.fields ?? mountedFieldNames(form.control),
+      });
     }
   });
   return (

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { jsonResponse } from "../../test/utils";
 
-import { ApiError, applyApiError, asApiError, errorMessage, isApiErrorBody, toApiError, unwrap } from "./errors";
+import { ApiError, applyApiError, asApiError, errorMessage, isApiErrorBody, mountedFieldNames, toApiError, unwrap } from "./errors";
 
 const body = (code: string, message: string, field: string | null = null) => ({ error: { code, message, field } });
 
@@ -104,5 +104,16 @@ describe("applyApiError", () => {
     applyApiError(new TypeError("Failed to fetch"), setError);
     expect(setError.mock.calls[0][0]).toBe("root.server");
     expect(setError.mock.calls[0][1].message).toMatch(/connection/);
+  });
+});
+
+describe("mountedFieldNames", () => {
+  it("reads react-hook-form's mounted name set", () => {
+    const control = { _names: { mount: new Set(["email", "address.postal_code"]) } };
+    expect(mountedFieldNames(control as never)).toEqual(["email", "address.postal_code"]);
+  });
+
+  it("returns undefined when the internals are missing", () => {
+    expect(mountedFieldNames({} as never)).toBeUndefined();
   });
 });

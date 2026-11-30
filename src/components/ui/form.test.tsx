@@ -88,4 +88,38 @@ describe("Form", () => {
     resolve();
     expect(await screen.findByRole("button", { name: "Apply" })).toBeEnabled();
   });
+
+  describe("without apiErrors.fields", () => {
+    function BareForm({ onSubmit }: { onSubmit: () => unknown }) {
+      const form = useZodForm(schema, { defaultValues: { email: "", code: "" } });
+      return (
+        <Form form={form} onSubmit={onSubmit}>
+          <FormRootError />
+          <TextField name="email" label="Email" type="email" />
+          <TextField name="code" label="Discount code" />
+          <SubmitButton>Apply</SubmitButton>
+        </Form>
+      );
+    }
+
+    async function submit() {
+      await userEvent.type(screen.getByLabelText("Email"), "ada@example.com");
+      await userEvent.type(screen.getByLabelText("Discount code"), "X");
+      await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    }
+
+    it("still puts an error for a rendered field under that field", async () => {
+      render(<BareForm onSubmit={async () => Promise.reject(apiError("email_taken", "That email is taken", "email"))} />);
+      await submit();
+      expect(await screen.findByText("That email is taken")).toBeInTheDocument();
+      expect(screen.getByLabelText("Email")).toHaveAccessibleDescription("That email is taken");
+      expect(screen.getAllByText("That email is taken")).toHaveLength(1); // not duplicated at the top
+    });
+
+    it.each(["items.0.price_id", "price_id"])("shows an error for an unrendered field (%s) at the top", async (field) => {
+      render(<BareForm onSubmit={async () => Promise.reject(apiError("invalid", "That price is not available", field, 422))} />);
+      await submit();
+      expect(await screen.findByRole("alert")).toHaveTextContent("That price is not available");
+    });
+  });
 });

@@ -5,7 +5,7 @@
  */
 
 import type { components } from "@sebbers/storefront-contracts";
-import type { FieldPath, FieldValues, UseFormSetError } from "react-hook-form";
+import type { Control, FieldPath, FieldValues, UseFormSetError } from "react-hook-form";
 
 export type ApiErrorBody = components["schemas"]["ErrorResponse"];
 export type ApiErrorDetail = components["schemas"]["ErrorDetail"];
@@ -103,7 +103,7 @@ export function errorMessage(error: unknown): string {
 }
 
 /** The result shape of every openapi-fetch call. */
-interface FetchResult<T> {
+export interface FetchResult<T> {
   data?: T;
   error?: unknown;
   response: Response;
@@ -128,8 +128,11 @@ export const ROOT_SERVER_ERROR = "root.server" as const;
 
 export interface ApplyApiErrorOptions<T extends FieldValues> {
   /**
-   * Form field names that exist. An error whose `field` is not one of these goes to the form's
-   * root error instead (so it is never silently dropped). Omit to trust any field name.
+   * Form field names that are rendered. An error whose `field` is not one of these goes to the
+   * form's root error instead, so it is never silently dropped (the API's 422s name paths like
+   * "items.0.price_id" that may not be inputs). <Form> fills this in from the fields mounted in
+   * the form when you don't pass it. When calling applyApiError yourself, pass it, or use
+   * mountedFieldNames(form.control); with no list at all, any field name is trusted.
    */
   fields?: readonly FieldPath<T>[];
   /** Rename API fields to form fields, e.g. { code: "discountCode" }. */
@@ -155,4 +158,14 @@ export function applyApiError<T extends FieldValues>(
   }
   setError(ROOT_SERVER_ERROR as FieldPath<T>, { type: apiError.code, message: apiError.message });
   return ROOT_SERVER_ERROR;
+}
+
+/**
+ * The names of the fields currently rendered in a form (registered and mounted), e.g. for
+ * applyApiError's `fields`. Reads react-hook-form's internal name set; returns undefined if
+ * that ever goes away, which makes applyApiError fall back to trusting the field name.
+ */
+export function mountedFieldNames<T extends FieldValues>(control: Control<T, unknown, unknown>): FieldPath<T>[] | undefined {
+  const mount = (control as { _names?: { mount?: Iterable<string> } })._names?.mount;
+  return mount ? (Array.from(mount) as FieldPath<T>[]) : undefined;
 }
