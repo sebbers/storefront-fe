@@ -24,6 +24,8 @@ const eslintConfig = defineConfig([
     "storybook-static/**",
     "playwright-report/**",
     "test-results/**",
+    // Agent worktrees live inside the main checkout; each lints itself.
+    ".agent-worktrees/**",
   ]),
 ]);
 
