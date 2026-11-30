@@ -9,11 +9,15 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
  * GET /config/public and the dev /dev/fake-payments endpoints (contract v0.3.0). Skips itself
  * when they are missing or the API runs Stripe.
  *
- *   BASE_URL=https://staging.tillset.com npx playwright test e2e/account-subscription.spec.ts
+ * Against a deployed app, set E2E_BASE_URL: playwright.config.ts then skips its local
+ * webServer. BASE_URL is accepted too and points this spec at that host, but the config still
+ * boots a local `next dev` first unless E2E_BASE_URL is set.
+ *
+ *   E2E_BASE_URL=https://staging.tillset.com npx playwright test e2e/account-subscription.spec.ts
  *   API_URL=http://localhost:8101 npm run e2e -- e2e/account-subscription.spec.ts
  */
 
-const BASE_URL = process.env.BASE_URL;
+const BASE_URL = process.env.E2E_BASE_URL ?? process.env.BASE_URL;
 if (BASE_URL) test.use({ baseURL: BASE_URL });
 
 const CSRF = { "X-Requested-With": "storefront" };
