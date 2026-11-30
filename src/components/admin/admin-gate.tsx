@@ -1,5 +1,8 @@
 import { ShieldAlertIcon } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
+
+import { PageSkeleton } from "@/components/layout/require-user";
 
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth-server";
@@ -16,6 +19,22 @@ export async function AdminGate({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   if (user.role !== "admin") return <Forbidden />;
   return <>{children}</>;
+}
+
+/**
+ * What every admin page.tsx renders: the role check inside its own <Suspense>, so the page's
+ * static shell (and instant client navigation) never waits on the session read.
+ *
+ *   export default function Page() {
+ *     return <AdminPage><OrdersList /></AdminPage>;
+ *   }
+ */
+export function AdminPage({ children, fallback }: { children: React.ReactNode; fallback?: React.ReactNode }) {
+  return (
+    <Suspense fallback={fallback ?? <PageSkeleton />}>
+      <AdminGate>{children}</AdminGate>
+    </Suspense>
+  );
 }
 
 /** 403: signed in, but not an admin. */
