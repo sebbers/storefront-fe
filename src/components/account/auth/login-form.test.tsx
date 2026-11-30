@@ -67,6 +67,19 @@ describe("LoginForm", () => {
     expect(screen.getByRole("link", { name: "Reset it" })).toHaveAttribute("href", "/forgot-password");
   });
 
+  it("asks to wait on rate_limited", async () => {
+    stubFetch({
+      "GET /api/v1/config/public": config(false),
+      "POST /api/v1/auth/login": apiError(429, "rate_limited", "Too many requests. Try again in a minute"),
+    });
+    renderWithQuery(<LoginForm />);
+    await fillAndSubmit();
+    expect(await screen.findByText("Too many requests. Try again in a minute")).toBeInTheDocument();
+    expect(screen.getByText("Wait a minute before trying again.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Reset it" })).not.toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it("puts a field error from the API under that field", async () => {
     stubFetch({
       "GET /api/v1/config/public": config(false),

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { LaptopIcon, Loader2Icon, MailIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -15,6 +16,7 @@ import { Form, FormRootError, SubmitButton, TextField, useZodForm } from "@/comp
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useInvalidateMe, useRevokeSession, useSessions, type Session } from "@/lib/account/hooks";
+import { accountKeys } from "@/lib/account/keys";
 import { changeEmailSchema, changePasswordSchema, PASSWORD_MIN, profileSchema } from "@/lib/account/schemas";
 import { useLogout, useMe, type User } from "@/lib/auth";
 import { api } from "@/lib/api";
@@ -123,6 +125,7 @@ export function EmailCard({ user }: { user: User }) {
 }
 
 export function PasswordCard({ user }: { user: User }) {
+  const queryClient = useQueryClient();
   const form = useZodForm(changePasswordSchema, { defaultValues: { current_password: "", new_password: "", confirm: "" } });
   return (
     <SettingsCard title="Password" description="Changing it signs you out on every other device.">
@@ -133,6 +136,8 @@ export function PasswordCard({ user }: { user: User }) {
           onSubmit={async ({ current_password, new_password }) => {
             unwrap(await api.PATCH("/api/v1/account/password", { body: { current_password, new_password } }));
             form.reset({ current_password: "", new_password: "", confirm: "" });
+            // The API revoked every other session; the devices list must not offer them anymore.
+            await queryClient.invalidateQueries({ queryKey: accountKeys.sessions });
             toast.success("Password changed. Other devices were signed out.");
           }}
         >

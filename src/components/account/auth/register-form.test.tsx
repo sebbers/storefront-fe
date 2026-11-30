@@ -54,6 +54,22 @@ describe("RegisterForm", () => {
     expect(loginLinks[0]).toHaveAttribute("href", "/login?next=%2Fcart");
   });
 
+  it("asks to wait on rate_limited and stays on the form", async () => {
+    stubFetch({
+      "GET /api/v1/config/public": config,
+      "POST /api/v1/auth/register": apiError(429, "rate_limited", "Too many requests. Try again in a minute"),
+    });
+    renderWithQuery(<RegisterForm />);
+    const u = userEvent.setup();
+    await u.type(screen.getByLabelText("Email"), "new@example.com");
+    await u.type(screen.getByLabelText("Password"), "long-enough-password");
+    await u.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByText("Too many requests. Try again in a minute")).toBeInTheDocument();
+    expect(screen.getByText("Wait a minute before trying again.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid", "true");
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
   it("registers and continues to the account", async () => {
     stubFetch({ "GET /api/v1/config/public": config, "POST /api/v1/auth/register": jsonResponse(user, 201) });
     renderWithQuery(<RegisterForm />);
