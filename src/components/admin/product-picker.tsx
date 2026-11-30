@@ -116,3 +116,76 @@ export function PriceSelect({ productId, value, onChange, error }: PriceSelectPr
     </div>
   );
 }
+
+type ProductMultiSelectProps = {
+  value: number[];
+  onChange: (ids: number[]) => void;
+  /** Names for ids already selected but not in the current search results. */
+  knownNames?: Record<number, string>;
+  label?: string;
+  description?: string;
+};
+
+/** Search + checkboxes for a set of products (discount scope). Selected products show as removable chips. */
+export function ProductMultiSelect({ value, onChange, knownNames = {}, label = "Products", description }: ProductMultiSelectProps) {
+  const id = useId();
+  const [search, setSearch] = useState("");
+  const products = useProductSearch(search);
+  const [names, setNames] = useState<Record<number, string>>(knownNames);
+  const items = products.data?.items ?? [];
+  const selected = new Set(value);
+
+  function toggle(productId: number, name: string) {
+    setNames((n) => ({ ...n, [productId]: name }));
+    onChange(selected.has(productId) ? value.filter((v) => v !== productId) : [...value, productId]);
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">{label}</legend>
+      {description ? <p className="text-xs text-muted-foreground">{description}</p> : null}
+      {value.length ? (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Selected products">
+          {value.map((pid) => (
+            <li key={pid}>
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((v) => v !== pid))}
+                className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs hover:bg-secondary/70"
+                aria-label={`Remove ${names[pid] ?? knownNames[pid] ?? `product ${pid}`}`}
+              >
+                {names[pid] ?? knownNames[pid] ?? `Product #${pid}`} <span aria-hidden>×</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Label htmlFor={`${id}-search`} className="sr-only">
+        Search products
+      </Label>
+      <Input
+        id={`${id}-search`}
+        type="search"
+        placeholder="Search products to add"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        autoComplete="off"
+      />
+      <div className="max-h-44 overflow-y-auto rounded-lg border p-1">
+        {products.isPending ? (
+          <p className="p-2 text-sm text-muted-foreground">Loading…</p>
+        ) : items.length === 0 ? (
+          <p className="p-2 text-sm text-muted-foreground">No products match.</p>
+        ) : (
+          items.map((p) => (
+            <label key={p.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+              <input type="checkbox" className="size-4 accent-primary" checked={selected.has(p.id)} onChange={() => toggle(p.id, p.name)} />
+              {p.name}
+              {p.status !== "active" ? <span className="text-xs text-muted-foreground">({p.status})</span> : null}
+            </label>
+          ))
+        )}
+      </div>
+    </fieldset>
+  );
+}
