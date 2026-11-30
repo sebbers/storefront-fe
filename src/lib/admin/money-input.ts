@@ -6,14 +6,23 @@
 
 import { centsToDecimalString, currencyDigits } from "@/lib/money";
 
+/** Digits grouped in threes by commas, with an optional decimal part: "1,299.99", "12,000". */
+const THOUSANDS = /^\d{1,3}(,\d{3})+(\.\d*)?$/;
+
 export type MoneyParse = { ok: true; cents: number } | { ok: false; message: string };
 
 /** Parse an amount typed in major units into integer minor units for `currency`. */
 export function parseMoneyInput(raw: string, currency: string): MoneyParse {
   const digits = currencyDigits(currency);
-  const text = raw.trim().replace(/[\s,]/g, "").replace(/^[$€£¥]/, "");
-  if (text === "") return { ok: false, message: "Enter an amount" };
-  if (text.startsWith("-")) return { ok: false, message: "The amount can't be negative" };
+  const spaced = raw.trim().replace(/\s/g, "").replace(/^[$€£¥]/, "");
+  if (spaced === "") return { ok: false, message: "Enter an amount" };
+  if (spaced.startsWith("-")) return { ok: false, message: "The amount can't be negative" };
+  // Commas are only thousands separators ("1,299.99"). A decimal comma ("12,50") must not
+  // silently become 1250.00, so anything else with a comma is refused.
+  if (spaced.includes(",") && !THOUSANDS.test(spaced)) {
+    return { ok: false, message: "Use a point for decimals, like 12.50" };
+  }
+  const text = spaced.replace(/,/g, "");
   const pattern = digits === 0 ? /^\d+$/ : new RegExp(`^(\\d+)(?:\\.(\\d{0,${digits}}))?$|^\\.(\\d{1,${digits}})$`);
   const match = pattern.exec(text);
   if (!match) {

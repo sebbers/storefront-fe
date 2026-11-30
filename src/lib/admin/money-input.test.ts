@@ -13,6 +13,8 @@ describe("parseMoneyInput", () => {
     [" 7 ", 700],
     ["0.29", 29],
     ["1.10", 110],
+    ["12,000", 1200000],
+    ["1,234,567.8", 123456780],
   ])("USD %s -> %i cents", (raw, cents) => {
     expect(parseMoneyInput(raw, "USD")).toEqual({ ok: true, cents });
   });
@@ -24,6 +26,21 @@ describe("parseMoneyInput", () => {
 
   it.each([[""], ["abc"], ["1.234"], ["-5"], ["1.2.3"]])("rejects %j", (raw) => {
     expect(parseMoneyInput(raw, "USD").ok).toBe(false);
+  });
+
+  it.each([["12,50"], ["1,5"], ["1,2,3"], ["1234,567"], [",500"], ["1,299,99"], ["1.299,99"]])(
+    "refuses a decimal comma or misplaced comma in %j instead of multiplying it",
+    (raw) => {
+      expect(parseMoneyInput(raw, "USD")).toEqual({
+        ok: false,
+        message: "Use a point for decimals, like 12.50",
+      });
+    },
+  );
+
+  it("refuses a decimal comma for zero-decimal currencies too", () => {
+    expect(parseMoneyInput("5,5", "JPY").ok).toBe(false);
+    expect(parseMoneyInput("5,000", "JPY")).toEqual({ ok: true, cents: 5000 });
   });
 
   it("round-trips through centsToInput", () => {
