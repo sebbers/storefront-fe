@@ -4,6 +4,7 @@ import { authErrorHint, githubStartHref, oauthErrorMessage } from "./auth-errors
 import type { AccountSubscription } from "./pending-api";
 import { changePasswordSchema, loginSchema, redeemSchema, registerSchema } from "./schemas";
 import { describeSubscription, isLive, periodAmountCents, sortSubscriptions } from "./subscription-view";
+import { testCardProviderId } from "./test-cards";
 import { postAuthDestination } from "./use-auth-redirect";
 import { mergeTierCharges, tierRangeLabel, tierRanges } from "./usage-view";
 
@@ -192,5 +193,13 @@ describe("usage tiers", () => {
       { from_unit: 1, up_to: 1000, unit_cents: 0, units: 1000, amount_cents: 0 },
       { from_unit: 1001, up_to: null, unit_cents: 2, units: 55, amount_cents: 110 },
     ]);
+  });
+});
+
+describe("test cards", () => {
+  it("gives each account its own working Visa id and keeps outcome cards exact", () => {
+    expect(testCardProviderId("pm_card_visa", 7)).toBe("pm_card_visa_u7");
+    expect(testCardProviderId("pm_card_visa", null)).toBe("pm_card_visa");
+    expect(testCardProviderId("pm_card_declined", 7)).toBe("pm_card_declined");
   });
 });
