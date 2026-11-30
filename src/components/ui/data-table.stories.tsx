@@ -7,7 +7,7 @@ import { EmptyState } from "./empty-state";
 import { Money } from "./money";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./table";
 
-const meta = { title: "UI/Table", component: Table } satisfies Meta<typeof Table>;
+const meta = { title: "UI/Data table", component: Table } satisfies Meta<typeof Table>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
