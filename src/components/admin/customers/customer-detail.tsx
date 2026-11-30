@@ -90,9 +90,16 @@ function RecentOrders({ customer: c }: { customer: Customer }) {
     <Section
       title="Recent orders"
       actions={
-        c.orders_count > c.recent_orders.length ? (
-          <span className="text-sm text-muted-foreground">
-            {c.recent_orders.length} of {c.orders_count}
+        c.orders_count > 0 ? (
+          <span className="flex items-center gap-3 text-sm">
+            {c.orders_count > c.recent_orders.length ? (
+              <span className="text-muted-foreground">
+                {c.recent_orders.length} of {c.orders_count}
+              </span>
+            ) : null}
+            <Link href={`/admin/customers/${c.id}/orders`} className="font-medium underline-offset-4 hover:underline">
+              View all {c.orders_count} {c.orders_count === 1 ? "order" : "orders"}
+            </Link>
           </span>
         ) : null
       }

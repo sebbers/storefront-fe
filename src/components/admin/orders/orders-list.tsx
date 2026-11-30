@@ -36,7 +36,11 @@ export function effectiveOrderSort(sort: SortState<SortColumn>, q: string): Sort
   return sort;
 }
 
-export function OrdersList({ customerId }: { customerId?: number }) {
+/**
+ * The admin order list. With `customerId` it lists only that customer's orders (the customer
+ * detail page's "all orders" view); pass `header` to replace the default page header.
+ */
+export function OrdersList({ customerId, header }: { customerId?: number; header?: React.ReactNode }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<(typeof ORDER_STATUSES)[number] | "">("");
   const [kind, setKind] = useState<(typeof ORDER_KINDS)[number] | "">("");
@@ -73,7 +77,7 @@ export function OrdersList({ customerId }: { customerId?: number }) {
 
   return (
     <>
-      <PageHeader title="Orders" description="Search by order number, customer email or name." />
+      {header ?? <PageHeader title="Orders" description="Search by order number, customer email or name." />}
       <FilterBar>
         <FilterField label="Search" htmlFor="order-search" className="w-full sm:w-72">
           <Input
@@ -163,7 +167,11 @@ export function OrdersList({ customerId }: { customerId?: number }) {
           filtered ? (
             <EmptyState title="No orders match" description="Try another search or clear the filters." />
           ) : (
-            <EmptyState icon={<ReceiptIcon aria-hidden />} title="No orders yet" description="Orders appear here once customers check out." />
+            <EmptyState
+              icon={<ReceiptIcon aria-hidden />}
+              title="No orders yet"
+              description={customerId ? "This customer hasn't placed any orders." : "Orders appear here once customers check out."}
+            />
           )
         }
       >
