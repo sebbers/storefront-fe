@@ -27,7 +27,7 @@ import { isValidVisitorId, newVisitorId, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE 
  * the ?next= of its redirect.
  *
  * Before any of that: www.tillset.com redirects (301) to the apex, since the session, cart and
- * OAuth cookies are host-only, and /healthz (the Fly health check) passes straight through
+ * OAuth cookies are host-only, and /healthz (for the Fly health check) passes straight through
  * without a visitor cookie.
  */
 
