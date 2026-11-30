@@ -17,6 +17,7 @@ import {
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { AdminGate } from "@/components/admin/admin-gate";
 import { PageSkeleton, RequireUser } from "@/components/layout/require-user";
 import { SideNav, type NavItem } from "@/components/layout/side-nav";
 
@@ -40,8 +41,10 @@ const ADMIN_NAV: NavItem[] = [
 ];
 
 /**
- * Admin console: role-gated by the proxy (session cookie), by RequireUser admin (role), and
- * again by the API on every call. Wider than the store pages: tables need the room.
+ * Admin console: gated by the proxy (session cookie), RequireUser (a valid session), AdminGate
+ * (the admin role; customers get a 403 page) and again by the API on every call. Each page
+ * repeats the AdminGate check, since layouts don't re-render on client navigation. Wider than
+ * the store pages: tables need the room.
  */
 export default function AdminLayout({ children }: LayoutProps<"/admin">) {
   return (
@@ -54,7 +57,9 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
       </aside>
       <div className="min-w-0 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
         <Suspense fallback={<PageSkeleton />}>
-          <RequireUser admin>{children}</RequireUser>
+          <RequireUser>
+            <AdminGate>{children}</AdminGate>
+          </RequireUser>
         </Suspense>
       </div>
     </div>
