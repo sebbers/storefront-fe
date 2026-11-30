@@ -230,3 +230,98 @@ export function TimeSeriesChart<Row extends Record<string, unknown>>({
     </div>
   );
 }
+
+type CategoryBarChartProps<Row extends Record<string, unknown>> = {
+  data: Row[];
+  /** The bar's label (product name, funnel step). */
+  categoryKey: keyof Row & string;
+  /** The bar's length. */
+  valueKey: keyof Row & string;
+  /** What the value is, for the tooltip ("Revenue", "Visitors"). */
+  valueLabel: string;
+  slot?: SeriesSlot;
+  formatValue: (value: number) => string;
+  /** Shorter form for the axis. Defaults to formatValue. */
+  formatAxis?: (value: number) => string;
+  /** Extra tooltip lines for a row ("42.0% of previous"). */
+  details?: (row: Row) => string[];
+  /** Accessible summary; the exact numbers are in the table or list next to the chart. */
+  label: string;
+};
+
+/**
+ * Horizontal bars, one per category (recharts), with a hover/focus tooltip. Used for rankings and
+ * the funnel, where a time axis makes no sense. Pair it with a table or list of the same numbers:
+ * the chart is a figure, the text is what screen readers and exact readers use.
+ */
+export function CategoryBarChart<Row extends Record<string, unknown>>({
+  data,
+  categoryKey,
+  valueKey,
+  valueLabel,
+  slot = 1,
+  formatValue,
+  formatAxis,
+  details,
+  label,
+}: CategoryBarChartProps<Row>) {
+  const height = data.length * 36 + 32;
+  return (
+    <div role="figure" aria-label={label} style={{ height }} className={cn("w-full min-w-0", CHART_COLOR_VARS)}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 0 }} accessibilityLayer barCategoryGap="20%">
+          <CartesianGrid horizontal={false} stroke="var(--border)" strokeDasharray="0" />
+          <XAxis
+            type="number"
+            tickFormatter={(v) => (formatAxis ?? formatValue)(Number(v))}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+            tickLine={false}
+            axisLine={{ stroke: "var(--border)" }}
+            allowDecimals={false}
+          />
+          <YAxis
+            type="category"
+            dataKey={categoryKey as string}
+            width={120}
+            tick={{ fill: "var(--foreground)", fontSize: 12 }}
+            tickFormatter={(v: string) => (v.length > 18 ? `${v.slice(0, 17)}…` : v)}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--muted)", opacity: 0.6 }}
+            content={(props) => {
+              const { active, payload } = props as TooltipContentProps<number, string>;
+              const item = payload?.[0];
+              if (!active || !item) return null;
+              const row = item.payload as Row;
+              return (
+                <div className="rounded-lg border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+                  <p className="mb-1 font-medium">{String(row[categoryKey])}</p>
+                  <p className="flex items-center gap-2">
+                    <span aria-hidden className="size-2 rounded-full" style={{ background: color(slot) }} />
+                    <span className="text-muted-foreground">{valueLabel}</span>
+                    <span className="ml-auto pl-3 font-medium tabular-nums">{formatValue(Number(row[valueKey]))}</span>
+                  </p>
+                  {details?.(row).map((line) => (
+                    <p key={line} className="text-muted-foreground">
+                      {line}
+                    </p>
+                  ))}
+                </div>
+              );
+            }}
+          />
+          <Bar
+            dataKey={valueKey as string}
+            name={valueLabel}
+            fill={color(slot)}
+            radius={[0, 4, 4, 0]}
+            maxBarSize={24}
+            isAnimationActive={false}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}

@@ -5,7 +5,7 @@ import { ActivityIcon, CreditCardIcon, ReceiptIcon, RepeatIcon, TrendingDownIcon
 import Link from "next/link";
 import { useState } from "react";
 
-import { TimeSeriesChart } from "@/components/admin/charts";
+import { CategoryBarChart, TimeSeriesChart } from "@/components/admin/charts";
 import { DateRangePicker } from "@/components/admin/date-range-picker";
 import { Section } from "@/components/admin/section";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -172,38 +172,46 @@ function MetricsView({ data, refreshing }: { data: Metrics; refreshing: boolean 
 
 function TopProducts({ products, currency }: { products: Schema<"TopProduct">[]; currency: string }) {
   if (!products.length) return <EmptyState title="No product sales yet" description="Products sold in this range appear here." />;
-  const max = Math.max(...products.map((p) => p.revenue_cents), 1);
   return (
-    <Table>
-      <caption className="sr-only">Top products by revenue</caption>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-8">#</TableHead>
-          <TableHead>Product</TableHead>
-          <TableHead className="text-right">Units</TableHead>
-          <TableHead className="text-right">Revenue</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {products.map((p) => (
-          <TableRow key={p.product_id}>
-            <TableCell className="text-muted-foreground tabular-nums">{p.rank}</TableCell>
-            <TableCell className="max-w-56">
-              <Link href={`/admin/products/${p.product_id}`} className="font-medium hover:underline">
-                {p.name}
-              </Link>
-              <div aria-hidden className="mt-1 h-1.5 rounded-full bg-muted">
-                <div className="h-1.5 rounded-full bg-[#0d9488]" style={{ width: `${(p.revenue_cents / max) * 100}%` }} />
-              </div>
-            </TableCell>
-            <TableCell className="text-right tabular-nums">{formatCount(p.units)}</TableCell>
-            <TableCell className="text-right">
-              <Money cents={p.revenue_cents} currency={currency} />
-            </TableCell>
+    <div className="flex flex-col gap-4">
+      <CategoryBarChart
+        data={products}
+        categoryKey="name"
+        valueKey="revenue_cents"
+        valueLabel="Revenue"
+        formatValue={(cents) => formatMoney(cents, currency)}
+        formatAxis={(cents) => formatMoney(cents, currency, { notation: "compact" })}
+        details={(p) => [`${formatCount(p.units)} ${p.units === 1 ? "unit" : "units"}`]}
+        label={`Top ${products.length} products by revenue; exact numbers in the table below`}
+      />
+      <Table>
+        <caption className="sr-only">Top products by revenue</caption>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-8">#</TableHead>
+            <TableHead>Product</TableHead>
+            <TableHead className="text-right">Units</TableHead>
+            <TableHead className="text-right">Revenue</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {products.map((p) => (
+            <TableRow key={p.product_id}>
+              <TableCell className="text-muted-foreground tabular-nums">{p.rank}</TableCell>
+              <TableCell className="max-w-56">
+                <Link href={`/admin/products/${p.product_id}`} className="font-medium hover:underline">
+                  {p.name}
+                </Link>
+              </TableCell>
+              <TableCell className="text-right tabular-nums">{formatCount(p.units)}</TableCell>
+              <TableCell className="text-right">
+                <Money cents={p.revenue_cents} currency={currency} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -211,24 +219,36 @@ function Funnel({ steps }: { steps: Schema<"FunnelStep">[] }) {
   if (!steps.length || steps[0].visitors === 0) {
     return <EmptyState title="No visitors in this range" description="Page views, carts and checkouts appear here." />;
   }
-  const top = steps[0].visitors;
+  const rows = steps.map((step) => ({ ...step, label: FUNNEL_LABELS[step.step] }));
   return (
-    <ol className="flex flex-col gap-3">
-      {steps.map((step, i) => (
-        <li key={step.step} className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-            <span className="font-medium">{FUNNEL_LABELS[step.step]}</span>
-            <span className="text-muted-foreground tabular-nums">
-              {formatCount(step.visitors)} visitors
-              {i > 0 ? ` · ${formatPercent(step.rate_from_previous)} of previous · ${formatPercent(step.rate_from_start)} overall` : ""}
-            </span>
-          </div>
-          <div aria-hidden className="h-3 rounded-full bg-muted">
-            <div className="h-3 rounded-full bg-[#0d9488]" style={{ width: `${Math.max((step.visitors / top) * 100, 0.5)}%` }} />
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="flex flex-col gap-4">
+      <CategoryBarChart
+        data={rows}
+        categoryKey="label"
+        valueKey="visitors"
+        valueLabel="Visitors"
+        formatValue={formatCount}
+        details={(step) =>
+          step.step === "page_view"
+            ? []
+            : [`${formatPercent(step.rate_from_previous)} of previous step`, `${formatPercent(step.rate_from_start)} of visitors`]
+        }
+        label="Purchase funnel: visitors at each step; exact numbers in the list below"
+      />
+      <ol className="flex flex-col gap-2">
+        {steps.map((step, i) => (
+          <li key={step.step} className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+              <span className="font-medium">{FUNNEL_LABELS[step.step]}</span>
+              <span className="text-muted-foreground tabular-nums">
+                {formatCount(step.visitors)} visitors
+                {i > 0 ? ` · ${formatPercent(step.rate_from_previous)} of previous · ${formatPercent(step.rate_from_start)} overall` : ""}
+              </span>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
