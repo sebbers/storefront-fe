@@ -60,7 +60,7 @@ describe("SubscriptionsPage", () => {
       },
     });
     renderWithQuery(<SubscriptionsPage />);
-    const card = await screen.findByLabelText("Tillset Pro");
+    const card = await screen.findByRole("article", { name: "Tillset Pro" });
     expect(within(card).getAllByText("$12.50").length).toBeGreaterThan(0);
     expect(within(card).getByText("Next charge")).toBeInTheDocument();
 

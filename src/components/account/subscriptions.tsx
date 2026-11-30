@@ -79,7 +79,7 @@ export function SubscriptionCard({ subscription: sub }: { subscription: AccountS
   const titleId = `subscription-${sub.id}-title`;
 
   return (
-    <Card aria-labelledby={titleId}>
+    <Card role="article" aria-labelledby={titleId}>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
           <CardTitle id={titleId} className="text-lg">
