@@ -25,7 +25,20 @@ import { isValidVisitorId, newVisitorId, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE 
  *
  * It also forwards the rendered path as x-tillset-pathname, which requireUser() uses to build
  * the ?next= of its redirect.
+ *
+ * Before any of that: www.tillset.com redirects (301) to the apex, since the session, cart and
+ * OAuth cookies are host-only, and /healthz (the Fly health check) passes straight through
+ * without a visitor cookie.
  */
+
+export const CANONICAL_HOST = "tillset.com";
+const WWW_HOST = `www.${CANONICAL_HOST}`;
+export const HEALTH_PATH = "/healthz";
+
+/** The request's host name, lowercased, without a port. */
+function requestHost(request: NextRequest): string {
+  return (request.headers.get("host") ?? request.nextUrl.host).toLowerCase().replace(/:\d+$/, "");
+}
 
 const PROTECTED_PREFIXES = ["/account", "/admin"];
 
@@ -51,6 +64,12 @@ function setVisitorCookie(response: NextResponse, request: NextRequest, id: stri
 
 export function proxy(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
+
+  if (pathname === HEALTH_PATH) return NextResponse.next();
+
+  if (requestHost(request) === WWW_HOST) {
+    return NextResponse.redirect(`https://${CANONICAL_HOST}${pathname}${search}`, 301);
+  }
 
   const existing = request.cookies.get(VISITOR_COOKIE)?.value;
   const visitorId = isValidVisitorId(existing) ? existing : newVisitorId();

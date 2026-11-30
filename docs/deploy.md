@@ -60,11 +60,11 @@ public, so it can live in `fly.toml`).
   if `.next/standalone/server.js` is missing. It is on the foundation branch, not on main yet:
   merge foundation first, then this deploy branch.
 - `www.tillset.com` must redirect to the apex (host-only cookies; OAuth state and the guest
-  cart break on www). A Cloudflare redirect rule does it for now (storefront-api
-  `docs/deploy.md`, step 3); a 308 in `src/proxy.ts` would make it independent of Cloudflare.
-- `/favicon.ico` is the health check: Next serves it without calling the API, so an API outage
-  doesn't also take the web app out of rotation. (A dedicated `/healthz` route in `src/app`
-  would be clearer; switch `fly.toml`'s check `path` to it once one exists.)
+  cart break on www). `src/proxy.ts` answers www requests with a 301 to `https://tillset.com`
+  (same path and query), so it no longer depends on the Cloudflare redirect rule (storefront-api
+  `docs/deploy.md`, step 3), which can stay as a first line.
+- `/healthz` (`src/app/healthz/route.ts`) is the health check in `fly.toml`: Next answers it
+  without calling the API, so an API outage doesn't also take the web app out of rotation.
 
 ## Deploy by hand
 

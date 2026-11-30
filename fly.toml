@@ -52,13 +52,13 @@ kill_timeout = "15s"
     hard_limit = 200
 
   [[http_service.checks]]
-    # A route Next serves itself, without calling the API: an API outage shows up in the API's
-    # own /readyz check, and shouldn't also take the web app out of rotation.
+    # src/app/healthz/route.ts: Next answers it itself, without calling the API: an API outage
+    # shows up in the API's own /readyz check, and shouldn't also take the web app out of rotation.
     grace_period = "10s"
     interval = "15s"
     timeout = "5s"
     method = "GET"
-    path = "/favicon.ico"
+    path = "/healthz"
 
 [[restart]]
   policy = "always"
