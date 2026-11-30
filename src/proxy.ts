@@ -17,6 +17,12 @@ import { isValidVisitorId, newVisitorId, VISITOR_COOKIE, VISITOR_COOKIE_MAX_AGE 
  *    /login?next=<path>. This only checks the cookie exists; requireUser()/requireAdmin() in
  *    the layouts check it is valid, and the API enforces auth and roles on every call.
  *
+ * 3. Forward /api/* to the API (API_URL) at *runtime*. The /api rewrite in next.config.ts is
+ *    baked in by `next build` (with whatever API_URL the build saw), so a Docker image built
+ *    without API_URL would proxy browser calls to localhost:8000. Doing the rewrite here reads
+ *    process.env.API_URL when the server runs, like serverApi() does. The next.config rewrite
+ *    stays only as a fallback; the matcher below makes sure every /api path reaches the proxy.
+ *
  * It also forwards the rendered path as x-tillset-pathname, which requireUser() uses to build
  * the ?next= of its redirect.
  */
@@ -62,24 +68,31 @@ export function proxy(request: NextRequest): NextResponse {
   // RequestCookies.set rewrites the request's Cookie header, which the copy below carries on.
   if (minted) request.cookies.set(VISITOR_COOKIE, visitorId);
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set(PATHNAME_HEADER, `${pathname}${search}`);
 
-  // Normally the request continues to the page, or to next.config's /api rewrite. But Next drops
-  // a proxy's Set-Cookie on that external rewrite, so when an /api call arrives without a visitor
-  // id (cookies cleared mid-visit) the proxy rewrites to the API itself, which keeps the cookie.
-  const response =
-    minted && isApiPath(pathname)
-      ? NextResponse.rewrite(new URL(`${pathname}${search}`, apiOrigin()), { request: { headers: requestHeaders } })
-      : NextResponse.next({ request: { headers: requestHeaders } });
+  // /api/*: rewrite to the API here, at runtime (see 3. above). This also keeps a freshly minted
+  // sf_vid Set-Cookie, which Next would drop on next.config's external rewrite.
+  if (isApiPath(pathname)) {
+    const response = NextResponse.rewrite(apiUrl(pathname, search), { request: { headers: requestHeaders } });
+    if (minted) setVisitorCookie(response, request, visitorId);
+    return response;
+  }
+
+  requestHeaders.set(PATHNAME_HEADER, `${pathname}${search}`);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
   if (minted) setVisitorCookie(response, request, visitorId);
   return response;
 }
 
-function isApiPath(pathname: string): boolean {
+export function isApiPath(pathname: string): boolean {
   return pathname === "/api" || pathname.startsWith("/api/");
 }
 
-/** Same variable and default as the rewrite in next.config.ts. */
+/** The API URL for a proxied /api request, read from API_URL when the server runs. */
+export function apiUrl(pathname: string, search = ""): URL {
+  return new URL(`${pathname}${search}`, apiOrigin());
+}
+
+/** Same variable and default as serverApi() and the fallback rewrite in next.config.ts. */
 function apiOrigin(): string {
   return process.env.API_URL ?? "http://localhost:8000";
 }
@@ -89,5 +102,8 @@ export const config = {
     // Everything except build assets, image optimisation, and files with an extension
     // (favicon.ico, robots.txt, images in /public). /api/* is included on purpose.
     "/((?!_next/static|_next/image|.*\\.[a-zA-Z0-9]+$).*)",
+    // Every /api path, including ones that look like files (/api/v1/.../invoice.pdf), so none
+    // falls through to the build-time rewrite.
+    "/api/:path*",
   ],
 };

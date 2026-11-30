@@ -1,10 +1,10 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { isValidVisitorId, newVisitorId, readVisitorId } from "@/lib/visitor";
 
-import { isProtectedPath, proxy } from "./proxy";
+import { isApiPath, isProtectedPath, proxy } from "./proxy";
 
 function request(path: string, cookies: Record<string, string> = {}, headers: Record<string, string> = {}) {
   const cookie = Object.entries(cookies)
@@ -81,10 +81,10 @@ describe("proxy: sf_vid", () => {
     expect(response.headers.get("x-middleware-rewrite")).toBe("http://localhost:8000/api/v1/experiments/pricing/assignment?x=1");
   });
 
-  it("leaves /api calls with a visitor id to next.config's rewrite", () => {
+  it("rewrites /api calls with a visitor id to the API, without setting a cookie", () => {
     const response = proxy(request("/api/v1/cart", { sf_vid: newVisitorId() }));
-    expect(response.headers.get("x-middleware-rewrite")).toBeNull();
-    expect(response.headers.get("x-middleware-next")).toBe("1");
+    expect(response.headers.get("x-middleware-rewrite")).toBe("http://localhost:8000/api/v1/cart");
+    expect(response.headers.get("set-cookie")).toBeNull();
   });
 
   it("marks the cookie Secure behind an https edge", () => {
@@ -95,6 +95,41 @@ describe("proxy: sf_vid", () => {
   it("forwards the rendered path for requireUser's ?next=", () => {
     const response = proxy(request("/account/orders?page=2", { sf_session: "s", sf_vid: newVisitorId() }));
     expect(forwardedHeader(response, "x-tillset-pathname")).toBe("/account/orders?page=2");
+  });
+});
+
+describe("proxy: /api forwarding", () => {
+  const original = process.env.API_URL;
+  afterEach(() => {
+    if (original === undefined) delete process.env.API_URL;
+    else process.env.API_URL = original;
+  });
+
+  it("reads API_URL at runtime, not build time", () => {
+    process.env.API_URL = "https://api.tillset.com";
+    const response = proxy(request("/api/v1/auth/login", { sf_vid: newVisitorId() }));
+    expect(response.headers.get("x-middleware-rewrite")).toBe("https://api.tillset.com/api/v1/auth/login");
+  });
+
+  it("forwards file-like /api paths too", () => {
+    process.env.API_URL = "https://api.tillset.com";
+    const response = proxy(request("/api/v1/account/invoices/7/invoice.pdf?dl=1", { sf_vid: newVisitorId() }));
+    expect(response.headers.get("x-middleware-rewrite")).toBe("https://api.tillset.com/api/v1/account/invoices/7/invoice.pdf?dl=1");
+  });
+
+  it("does not leak the pathname header to the API", () => {
+    const response = proxy(request("/api/v1/cart", { sf_vid: newVisitorId() }));
+    expect(forwardedHeader(response, "x-tillset-pathname")).toBeNull();
+  });
+
+  it("matches every /api path in the proxy matcher", async () => {
+    const { config } = await import("./proxy");
+    expect(config.matcher).toContain("/api/:path*");
+  });
+
+  it("does not treat look-alike paths as API calls", () => {
+    expect(isApiPath("/apiary")).toBe(false);
+    expect(isApiPath("/api")).toBe(true);
   });
 });
 

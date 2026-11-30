@@ -46,7 +46,7 @@ npm run typecheck
 
 ## Deploy
 
-`next.config.ts` builds a standalone server (`output: "standalone"`) for the Fly.io Docker image. Set `API_URL` to the API's address as seen from the web server.
+`next.config.ts` builds a standalone server (`output: "standalone"`) for the Fly.io Docker image. Set `API_URL` to the API's address as seen from the web server, **at runtime** (e.g. `fly secrets set API_URL=https://api.tillset.com` or `[env]` in `fly.toml`). `src/proxy.ts` forwards `/api/*` and `serverApi()` calls the API using the runtime value, so the image doesn't need `API_URL` at build time. (The `/api` rewrite in `next.config.ts` is only a fallback and is fixed at build time; don't rely on it.)
 
 ## License
 
