@@ -18,6 +18,7 @@ type Common<TInput extends FieldValues, TName extends FieldPath<TInput>> = {
   description?: React.ReactNode;
   className?: string;
   disabled?: boolean;
+  readOnly?: boolean;
 };
 
 export function SelectField<TInput extends FieldValues, TName extends FieldPath<TInput>>({
@@ -67,6 +68,7 @@ export function TextareaField<TInput extends FieldValues, TName extends FieldPat
           rows={rows}
           placeholder={props.placeholder}
           disabled={props.disabled}
+          readOnly={props.readOnly}
           className={cn(props.mono && "font-mono text-xs")}
         />
       )}

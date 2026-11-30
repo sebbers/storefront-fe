@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { jsonResponse, renderWithQuery } from "../../../../test/utils";
 
-import { RefundDialog } from "./refund-dialog";
+import { ApiError } from "@/lib/errors";
+
+import { classifyRefundFailure, RefundDialog } from "./refund-dialog";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -135,5 +137,112 @@ describe("RefundDialog", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Refund $20.00" }));
     expect(await within(dialog).findByText("Only $10.00 is left to refund")).toBeInTheDocument();
     expect(amount).toHaveAccessibleDescription(expect.stringContaining("Only $10.00 is left to refund"));
+  });
+
+  it("refuses a decimal comma instead of refunding 100x", async () => {
+    renderWithQuery(<RefundDialog orderId={7} orderNumber="SF-10042" summary={{ ...summary, remaining_cents: 500000 }} />);
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Amount (USD)"), "12,50");
+    await userEvent.click(within(dialog).getByRole("button", { name: /^Refund$/ }));
+    expect(await within(dialog).findByText("Use a point for decimals, like 12.50")).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("can't be closed while the refund request is in flight", async () => {
+    let resolve: (response: Response) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise<Response>((r) => (resolve = r)));
+    const onRefunded = vi.fn();
+    renderWithQuery(<RefundDialog orderId={7} orderNumber="SF-10042" summary={summary} onRefunded={onRefunded} />);
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Amount (USD)"), "5");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $5.00" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const close = within(dialog).getByRole("button", { name: /^Close/ });
+    await waitFor(() => expect(close).toBeDisabled());
+    await userEvent.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Refund order SF-10042" })).toBeInTheDocument();
+
+    resolve(jsonResponse(refundBody(500), 201));
+    await waitFor(() => expect(onRefunded).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("locks the amount and reason after an ambiguous provider error, so the retry is identical", async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          error: {
+            code: "payment_provider_error",
+            message: "The provider timed out. Try again.",
+            field: null,
+          },
+        },
+        502,
+      ),
+    );
+    renderWithQuery(<RefundDialog orderId={7} orderNumber="SF-10042" summary={summary} />);
+    const dialog = await openDialog();
+    const amount = within(dialog).getByLabelText("Amount (USD)");
+    await userEvent.type(amount, "12.50");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $12.50" }));
+    expect(await within(dialog).findByText(/amount and reason are locked/)).toBeInTheDocument();
+    expect(amount).toHaveAttribute("readonly");
+    expect(within(dialog).getByLabelText("Reason")).toHaveAttribute("readonly");
+    expect(within(dialog).getByRole("button", { name: /Refund the full remaining/ })).toBeDisabled();
+  });
+
+  it.each([
+    ["refund_failed", "The card issuer declined the refund."],
+    ["idempotency_key_reused", "Idempotency-Key was already used for a different request"],
+  ])("takes a new Idempotency-Key after a definitive %s, and says the admin can try again", async (code, message) => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: { code, message, field: null } }, code === "refund_failed" ? 502 : 422))
+      .mockResolvedValueOnce(jsonResponse(refundBody(1000), 201));
+    const onRefunded = vi.fn();
+    renderWithQuery(<RefundDialog orderId={7} orderNumber="SF-10042" summary={summary} onRefunded={onRefunded} />);
+    const dialog = await openDialog();
+    const amount = within(dialog).getByLabelText("Amount (USD)");
+    await userEvent.type(amount, "12.50");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $12.50" }));
+    expect(await within(dialog).findByText(/Nothing was refunded/)).toBeInTheDocument();
+    expect(amount).not.toHaveAttribute("readonly");
+
+    // The admin may change the amount; the new attempt carries a new key.
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "10");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $10.00" }));
+    await waitFor(() => expect(onRefunded).toHaveBeenCalledTimes(1));
+    const [first, second] = fetchMock.mock.calls.map(([req]) => req as Request);
+    expect(second.headers.get("Idempotency-Key")).toBeTruthy();
+    expect(second.headers.get("Idempotency-Key")).not.toBe(first.headers.get("Idempotency-Key"));
+    expect(await second.clone().json()).toEqual({
+      amount_cents: 1000,
+      reason: "",
+    });
+  });
+});
+
+describe("classifyRefundFailure", () => {
+  it.each([
+    [new ApiError({ code: "payment_provider_error", message: "x" }, 502), "ambiguous"],
+    [new ApiError({ code: "request_in_progress", message: "x" }, 409), "ambiguous"],
+    [new ApiError({ code: "network_error", message: "x" }, 0), "ambiguous"],
+    [new ApiError({ code: "http_504", message: "x" }, 504), "ambiguous"],
+    [new ApiError({ code: "refund_failed", message: "x" }, 502), "restart"],
+    [new ApiError({ code: "idempotency_key_reused", message: "x" }, 422), "restart"],
+    [
+      new ApiError(
+        {
+          code: "refund_exceeds_remaining",
+          message: "x",
+          field: "amount_cents",
+        },
+        422,
+      ),
+      "fix",
+    ],
+  ] as const)("%o -> %s", (error, kind) => {
+    expect(classifyRefundFailure(error)).toBe(kind);
   });
 });
