@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 const incoming = new Headers({ "x-tillset-pathname": "/account/orders?page=2" });
 vi.mock("next/headers", () => ({ headers: async () => incoming }));
@@ -17,9 +17,12 @@ vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("notFound");
   },
+  forbidden: () => {
+    throw new Error("forbidden");
+  },
 }));
 
-const { unwrapOrLogin } = await import("./auth-server");
+const { requireAdmin, unwrapOrLogin } = await import("./auth-server");
 const { ApiError } = await import("./errors");
 
 const result = (status: number, body: unknown) => {
@@ -41,5 +44,31 @@ describe("unwrapOrLogin", () => {
   it("throws other errors as ApiError", async () => {
     const promise = unwrapOrLogin(result(404, { error: { code: "not_found", message: "Not found", field: null } }));
     await expect(promise).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("requireAdmin", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function signedInAs(role: string) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ id: 1, email: "x@example.com", name: "X", role, email_verified: true, has_password: true, created_at: "2026-01-01T00:00:00Z" })),
+    );
+  }
+
+  it("returns an admin", async () => {
+    signedInAs("admin");
+    await expect(requireAdmin()).resolves.toMatchObject({ role: "admin" });
+  });
+
+  it("calls forbidden() (403), not notFound(), for a signed-in customer", async () => {
+    signedInAs("customer");
+    await expect(requireAdmin()).rejects.toThrow("forbidden");
+  });
+
+  it("redirects a signed-out visitor to login", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: { code: "not_authenticated", message: "Log in", field: null } }, { status: 401 })));
+    await expect(requireAdmin()).rejects.toBeInstanceOf(RedirectSignal);
   });
 });

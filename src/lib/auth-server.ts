@@ -1,7 +1,7 @@
 import "server-only";
 
 import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 
 import type { Schema } from "@/lib/api";
@@ -59,11 +59,13 @@ export async function requireUser(options: { next?: string } = {}): Promise<User
 }
 
 /**
- * Like requireUser, and the user must be an admin. A signed-in non-admin gets the 404 page:
- * the admin console doesn't advertise that it exists.
+ * Like requireUser, and the user must be an admin. A signed-in non-admin gets forbidden(): the
+ * nearest forbidden.tsx (src/app/admin/forbidden.tsx), marked noindex (needs `authInterrupts` in
+ * next.config.ts). With Cache Components this runs after the shell is sent, so the HTTP status
+ * stays 200; a 403 status needs a check before streaming. It throws: don't wrap it in try/catch.
  */
 export async function requireAdmin(options: { next?: string } = {}): Promise<User> {
   const user = await requireUser(options);
-  if (user.role !== "admin") notFound();
+  if (user.role !== "admin") forbidden();
   return user;
 }

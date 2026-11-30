@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 /**
  * Renders `children` only for a signed-in user (or an admin, with `admin`); otherwise redirects
- * to /login?next=<path> (a non-admin gets the 404 page). It reads the session, so with Cache
+ * to /login?next=<path> (a non-admin gets the 403 page, see requireAdmin). It reads the session, so with Cache
  * Components it must sit inside <Suspense>: the layouts render their chrome (side nav)
  * immediately and stream the page in behind <PageSkeleton />.
  *

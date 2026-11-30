@@ -163,3 +163,34 @@ describe("proxy: auth redirect", () => {
     expect(proxy(request("/login")).headers.get("location")).toBeNull();
   });
 });
+
+describe("proxy: www redirect", () => {
+  it("sends www.tillset.com to the apex with a 301, keeping the path and query", () => {
+    const response = proxy(request("/p/widget?ref=x", {}, { host: "www.tillset.com" }));
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("https://tillset.com/p/widget?ref=x");
+    // No cookie on the www host: it would be host-only and never reach the apex.
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("matches the host case-insensitively and with a port, and redirects /api too", () => {
+    const response = proxy(request("/api/v1/cart", {}, { host: "WWW.Tillset.com:443" }));
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("https://tillset.com/api/v1/cart");
+  });
+
+  it("leaves the apex and other hosts alone", () => {
+    expect(proxy(request("/", {}, { host: "tillset.com" })).status).toBe(200);
+    expect(proxy(request("/", {}, { host: "tillset-web.fly.dev" })).headers.get("location")).toBeNull();
+  });
+});
+
+describe("proxy: /healthz", () => {
+  it("passes the health check through without a visitor cookie or a redirect", () => {
+    const response = proxy(request("/healthz", {}, { host: "www.tillset.com" }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("set-cookie")).toBeNull();
+    expect(response.headers.get("x-middleware-next")).toBe("1");
+  });
+});

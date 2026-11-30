@@ -24,6 +24,8 @@ type RefundDialogProps = {
   orderNumber: string;
   summary: RefundableSummary;
   onRefunded?: (refund: Schema<"RefundOut">) => void;
+  /** Called when the dialog opens or closes, so a parent can keep it mounted while it's open. */
+  onOpenChange?: (open: boolean) => void;
 };
 
 /** The refund mutation's key, so the dialog can tell a request is in flight. */
@@ -67,8 +69,13 @@ function restartMessage(error: ApiError): string {
  * failure the key is replaced (see classifyRefundFailure). Shows what is left to refund, and
  * what will be left after.
  */
-export function RefundDialog({ orderId, orderNumber, summary, onRefunded }: RefundDialogProps) {
-  const [open, setOpen] = useState(false);
+export function RefundDialog({ orderId, orderNumber, summary, onRefunded, onOpenChange }: RefundDialogProps) {
+  const queryClient = useQueryClient();
+  const [open, setOpenState] = useState(false);
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   const [idempotencyKey, setIdempotencyKey] = useState<string | null>(null);
   const pending = useIsMutating({ mutationKey: refundMutationKey(orderId) }) > 0;
   const disabled = summary.remaining_cents <= 0;
@@ -81,6 +88,9 @@ export function RefundDialog({ orderId, orderNumber, summary, onRefunded }: Refu
         if (!next && pending) return;
         setOpen(next);
         setIdempotencyKey(next ? newIdempotencyKey() : null);
+        // An ambiguous attempt may have left a pending refund: once the dialog no longer holds a
+        // retry, refresh the summary behind it.
+        if (!next) void queryClient.invalidateQueries({ queryKey: adminKeys.orders.detail(orderId) });
       }}
     >
       <DialogTrigger render={<Button variant="outline" disabled={disabled} />}>
@@ -121,7 +131,7 @@ export function RefundDialog({ orderId, orderNumber, summary, onRefunded }: Refu
 
 function RefundForm({
   orderId,
-  summary,
+  summary: liveSummary,
   idempotencyKey,
   rotateKey,
   onDone,
@@ -133,8 +143,13 @@ function RefundForm({
   onDone: (refund: Schema<"RefundOut">) => void;
 }) {
   const queryClient = useQueryClient();
-  // Set after an ambiguous failure: the retry must be the identical request.
-  const [locked, setLocked] = useState(false);
+  // Set after an ambiguous failure: the retry must be the identical request. It holds the summary
+  // the locked attempt was checked against. A refetch while the outcome is unknown counts that
+  // attempt as pending and shrinks what's left, so checking the retry against it would refuse
+  // the very request that has to be resent.
+  const [lockedSummary, setLockedSummary] = useState<RefundableSummary | null>(null);
+  const locked = lockedSummary !== null;
+  const summary = lockedSummary ?? liveSummary;
   const schema = useMemo(
     () =>
       z.object({
@@ -173,27 +188,25 @@ function RefundForm({
       );
       onDone(result);
     },
-    onError: () => {
-      // A pending refund counts against what's left: refresh the summary behind the dialog.
-      void queryClient.invalidateQueries({
-        queryKey: adminKeys.orders.detail(orderId),
-      });
-    },
   });
 
   async function submit(values: z.output<typeof schema>) {
+    const checkedAgainst = summary;
     try {
       await refund.mutateAsync(values);
     } catch (error) {
       const apiError = asApiError(error);
       const kind = classifyRefundFailure(apiError);
       if (kind === "ambiguous") {
-        setLocked(true);
+        // The outcome isn't known yet: don't refresh the summary (see lockedSummary).
+        setLockedSummary((current) => current ?? checkedAgainst);
         throw apiError;
       }
+      // The outcome is known (nothing was refunded): refresh the summary behind the dialog.
+      void queryClient.invalidateQueries({ queryKey: adminKeys.orders.detail(orderId) });
       if (kind === "restart") {
         rotateKey();
-        setLocked(false);
+        setLockedSummary(null);
         throw new ApiError(
           {
             code: apiError.code,

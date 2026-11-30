@@ -1,8 +1,9 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { jsonResponse, renderWithQuery } from "../../../../test/utils";
+import { jsonResponse, renderWithQuery, testQueryClient } from "../../../../test/utils";
 
 import { ApiError } from "@/lib/errors";
 
@@ -190,6 +191,52 @@ describe("RefundDialog", () => {
     expect(amount).toHaveAttribute("readonly");
     expect(within(dialog).getByLabelText("Reason")).toHaveAttribute("readonly");
     expect(within(dialog).getByRole("button", { name: /Refund the full remaining/ })).toBeDisabled();
+  });
+
+  it("still sends the locked retry, with the same key and amount, after the summary shrinks", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: { code: "payment_provider_error", message: "The provider timed out. Try again.", field: null } }, 502))
+      .mockResolvedValueOnce(jsonResponse(refundBody(8011), 201));
+    const onRefunded = vi.fn();
+    const { rerender, client } = renderWithQuery(<RefundDialog orderId={7} orderNumber="SF-10042" summary={summary} onRefunded={onRefunded} />);
+    const dialog = await openDialog();
+    await userEvent.click(within(dialog).getByRole("button", { name: /Refund the full remaining/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $80.11" }));
+    expect(await within(dialog).findByText(/amount and reason are locked/)).toBeInTheDocument();
+
+    // A refetch while the outcome is unknown counts the attempt as pending.
+    rerender(
+      <QueryClientProvider client={client}>
+        <RefundDialog
+          orderId={7}
+          orderNumber="SF-10042"
+          summary={{ ...summary, pending_cents: summary.pending_cents + 8011, remaining_cents: 0 }}
+          onRefunded={onRefunded}
+        />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $80.11" }));
+    await waitFor(() => expect(onRefunded).toHaveBeenCalledTimes(1));
+    const [first, second] = fetchMock.mock.calls.map(([req]) => req as Request);
+    expect(second.headers.get("Idempotency-Key")).toBe(first.headers.get("Idempotency-Key"));
+    expect(await second.clone().json()).toEqual(await first.clone().json());
+  });
+
+  it("refreshes the summary only once the outcome is known", async () => {
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ error: { code: "payment_provider_error", message: "The provider timed out. Try again.", field: null } }, 502))
+      .mockResolvedValueOnce(jsonResponse(refundBody(1250), 201));
+    const client = testQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderWithQuery(<RefundDialog orderId={7} orderNumber="SF-10042" summary={summary} onRefunded={vi.fn()} />, { client });
+    const dialog = await openDialog();
+    await userEvent.type(within(dialog).getByLabelText("Amount (USD)"), "12.50");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $12.50" }));
+    expect(await within(dialog).findByText(/amount and reason are locked/)).toBeInTheDocument();
+    expect(invalidate).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Refund $12.50" }));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["admin", "orders", "detail", 7] }));
   });
 
   it.each([

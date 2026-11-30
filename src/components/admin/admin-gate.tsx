@@ -5,19 +5,19 @@ import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/require-user";
 
 import { buttonVariants } from "@/components/ui/button";
-import { requireUser } from "@/lib/auth-server";
+import { requireAdmin } from "@/lib/auth-server";
 
 /**
  * The admin role check for a page or layout. Signed out (or an expired session): redirects to
- * /login?next=. Signed in as a customer: renders the 403 page instead of `children`. The API
- * enforces the role on every call as well; this is UX, not security.
+ * /login?next=. Signed in as a customer: forbidden(), so src/app/admin/forbidden.tsx (the 403
+ * page, <Forbidden />) renders instead of `children`. The API enforces the role on every call as
+ * well; this is UX, not security.
  *
  * It reads the session, so it must sit inside <Suspense> (the admin layout provides one). Call it
  * from every page, not only the layout: layouts don't re-render on client-side navigation.
  */
 export async function AdminGate({ children }: { children: React.ReactNode }) {
-  const user = await requireUser();
-  if (user.role !== "admin") return <Forbidden />;
+  await requireAdmin();
   return <>{children}</>;
 }
 
@@ -37,7 +37,7 @@ export function AdminPage({ children, fallback }: { children: React.ReactNode; f
   );
 }
 
-/** 403: signed in, but not an admin. */
+/** 403: signed in, but not an admin. Rendered by src/app/admin/forbidden.tsx. */
 export function Forbidden() {
   return (
     <div className="flex flex-col items-center justify-center gap-4 py-20 text-center" role="alert">

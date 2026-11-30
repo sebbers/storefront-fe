@@ -25,7 +25,7 @@ const stripe = {
   confirmSetup: vi.fn(),
   confirmCardPayment: vi.fn(),
 };
-const paymentElement = { on: vi.fn(), mount: vi.fn(), destroy: vi.fn() };
+const paymentElement = { on: vi.fn(), mount: vi.fn(), destroy: vi.fn(), update: vi.fn() };
 const elements = { create: vi.fn(), submit: vi.fn() };
 vi.mock("@stripe/stripe-js", () => ({ loadStripe: vi.fn(async () => stripe) }));
 
@@ -120,6 +120,7 @@ beforeEach(() => {
   });
   paymentElement.mount.mockReset();
   paymentElement.destroy.mockReset();
+  paymentElement.update.mockReset();
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -513,6 +514,8 @@ describe("AddCardButton (Stripe)", () => {
     });
     const dialog = await openAndSubmit();
     expect(await within(dialog).findByText("The service is unavailable. Try again shortly")).toBeInTheDocument();
+    // The confirmed card can't be edited any more.
+    expect(paymentElement.update).toHaveBeenCalledWith({ readOnly: true });
     await userEvent.click(within(dialog).getByRole("button", { name: "Try saving again" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
 
@@ -533,6 +536,8 @@ describe("AddCardButton (Stripe)", () => {
     const dialog = await openAndSubmit();
     expect(await within(dialog).findByText("Your card was declined.")).toBeInTheDocument();
     expect(posts(fetch, "/api/v1/account/payment-methods")).toHaveLength(0);
+    // Not confirmed: the customer can still fix the card.
+    expect(paymentElement.update).not.toHaveBeenCalledWith({ readOnly: true });
     await userEvent.click(within(dialog).getByRole("button", { name: "Save card" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(stripe.confirmSetup).toHaveBeenCalledTimes(2);
